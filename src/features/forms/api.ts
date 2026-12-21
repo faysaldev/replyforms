@@ -67,6 +67,18 @@ export function useUpdateFormMeta(formId: string) {
   })
 }
 
+export type FormSettings = Form["settings"]
+
+export function useUpdateFormSettings(formId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (settings: FormSettings) => (await unwrap(api.PUT("/forms/{formId}/settings", { ...byForm(formId), body: settings }))).form,
+    // Keep the local draft: only take settings and metadata from the response.
+    onSuccess: (form) =>
+      qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, settings: form.settings, updatedAt: form.updatedAt, updatedBy: form.updatedBy } : form)),
+  })
+}
+
 /** Not a hook: the autosave controller calls it directly so it can serialise requests. */
 export function saveDraft(formId: string, schema: FormDefinition, baseRevision: number) {
   return unwrap(api.PATCH("/forms/{formId}/draft", { ...byForm(formId), body: { schema, baseRevision } }))

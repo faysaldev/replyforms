@@ -30,7 +30,8 @@ src/
 │  ├─ workspaces/           shell, sidebar, switcher, gate, settings (general, members, invites), invite acceptance
 │  ├─ forms/                forms list, create dialog, actions menu, typed hooks
 │  ├─ builder/              the form builder (see below)
-│  └─ renderer/             what respondents see; used by the preview now, the public form in Phase 3
+│  ├─ renderer/             what respondents see (builder preview, /f, /embed), incl. live file uploads
+│  └─ public/               the live form: submit, uploads, Turnstile, embed bridge
 ├─ components/app/          shared app components (TextField, SubmitButton, PageHeader…)
 ├─ components/ui/           shadcn/ui
 ├─ lib/api/                 typed openapi-fetch client, single-flight token refresh, ApiError
@@ -62,3 +63,14 @@ src/
 - **Publish** saves first, then publishes. A 422 puts each problem on its field and selects the first one.
 - **Shortcuts**: ⌘Z / ⇧⌘Z undo/redo · ⌘S save · ⌘D duplicate · Delete remove · Esc deselect.
 - **Small screens**: the palette and the field settings open as sheets.
+
+## Public forms and embeds
+
+- `/f/<slug>`: the live form, server-rendered (title/OG tags from the form), no account needed.
+  Query parameters fill hidden fields: `/f/abc?utm_source=newsletter`.
+- `/embed/<slug>`: the same form without page chrome. Only `/embed/*` may be framed by other sites
+  (`next.config.ts` sets `frame-ancestors`); everything else is clickjacking-protected.
+- `public/embed.js`: `<div data-formforge="SLUG"></div><script async src="https://APP/embed.js"></script>`
+  auto-resizes the iframe; `data-formforge-popup="SLUG"` on any element opens the form in a popup.
+- File questions upload straight to object storage with progress (presigned PUT), then submit the upload ids.
+- Optional bot challenge: set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` here and `TURNSTILE_SECRET` on the API.

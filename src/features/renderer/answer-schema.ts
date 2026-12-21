@@ -35,7 +35,12 @@ function lengthFormat(field: FormField, base: z.ZodString = z.string()) {
 }
 
 /** zod schema for one answer, mirroring the builder's validation settings. Null = no answer collected. */
-export function answerSchema(field: FormField): z.ZodType | null {
+export interface SchemaOptions {
+  /** Preview mode: file questions can't be answered, so never block on them. */
+  filesOptional?: boolean
+}
+
+export function answerSchema(field: FormField, options: SchemaOptions = {}): z.ZodType | null {
   const v = field.validation ?? {}
   switch (field.type) {
     case "short_text":
@@ -75,18 +80,26 @@ export function answerSchema(field: FormField): z.ZodType | null {
     }
     case "consent":
       return field.required ? z.literal(true, { error: "Please confirm to continue" }) : z.boolean().optional()
-    case "file_upload":
-      // Real uploads arrive in Phase 3 (R2); in preview nothing is uploaded.
-      return z.array(z.unknown()).optional()
+    case "file_upload": {
+      if (options.filesOptional) return z.array(z.unknown()).optional() // preview: nothing is uploaded
+      const max = v.maxFiles ?? 1
+      let files = z
+        .array(z.object({ status: z.string(), uploadId: z.string().optional() }))
+        .refine((list) => list.every((f) => f.status !== "uploading"), "Wait for your files to finish uploading")
+        .refine((list) => list.every((f) => f.status !== "error"), "Remove the files that failed, then try again")
+        .refine((list) => list.length <= max, `Upload at most ${max} file${max > 1 ? "s" : ""}`)
+      if (field.required) files = files.refine((list) => list.length > 0, REQUIRED)
+      return files
+    }
     default:
       return null
   }
 }
 
-export function answersSchema(fields: FormField[]) {
+export function answersSchema(fields: FormField[], options: SchemaOptions = {}) {
   const shape: Record<string, z.ZodType> = {}
   for (const field of fields) {
-    const schema = answerSchema(field)
+    const schema = answerSchema(field, options)
     if (schema) shape[field.id] = schema
   }
   return z.object(shape)
@@ -95,6 +108,7 @@ export function answersSchema(fields: FormField[]) {
 export function emptyAnswer(field: FormField): unknown {
   if (field.type === "multi_choice" || field.type === "multi_select") return []
   if (field.type === "consent") return false
-  if (field.type === "rating" || field.type === "scale" || field.type === "file_upload") return undefined
+  if (field.type === "file_upload") return []
+  if (field.type === "rating" || field.type === "scale") return undefined
   return ""
 }

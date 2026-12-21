@@ -12,6 +12,7 @@ import {
   InfoIcon,
   PauseCircleIcon,
   SettingsIcon,
+  Share2Icon,
   SparklesIcon,
 } from "lucide-react"
 import Link from "next/link"
@@ -84,6 +85,7 @@ function PublishButton() {
         store.getState().setIssues({})
         toast.success(`Version ${published.publishedVersion} is live`, {
           action: { label: "Copy link", onClick: () => void navigator.clipboard.writeText(`${window.location.origin}/f/${published.slug}`) },
+          description: "Share it from the Share button.",
         })
       },
       onError: (error) => {
@@ -118,7 +120,7 @@ function PublishButton() {
   )
 }
 
-export function BuilderHeader({ onPreview, onVersions, onDetails }: { onPreview: () => void; onVersions: () => void; onDetails: () => void }) {
+export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void }) {
   const { form, readOnly } = useBuilderContext()
   const { workspace } = useWorkspace()
   const router = useRouter()
@@ -162,6 +164,10 @@ export function BuilderHeader({ onPreview, onVersions, onDetails }: { onPreview:
             </TooltipTrigger>
             <TooltipContent>Version history</TooltipContent>
           </Tooltip>
+          <Button variant="outline" onClick={onShare}>
+            <Share2Icon data-icon="inline-start" />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
           {!readOnly && <PublishButton />}
           <FormActionsMenu
             form={form}
@@ -169,7 +175,7 @@ export function BuilderHeader({ onPreview, onVersions, onDetails }: { onPreview:
             extra={
               <>
                 <DropdownMenuItem onSelect={onDetails}>
-                  <InfoIcon /> Form details
+                  <InfoIcon /> Form settings
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={onPreview}>
                   <EyeIcon /> Preview
@@ -221,7 +227,7 @@ export function BuilderHeader({ onPreview, onVersions, onDetails }: { onPreview:
           <Button variant="outline" onClick={onPreview}>
             <EyeIcon data-icon="inline-start" /> Preview Form
           </Button>
-          <Button variant="outline" size="icon" aria-label="Form details" onClick={onDetails}>
+          <Button variant="outline" size="icon" aria-label="Form settings" onClick={onDetails}>
             <SettingsIcon />
           </Button>
         </div>

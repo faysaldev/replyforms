@@ -1,38 +1,62 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CircleCheckIcon } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
+import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, type FieldValues } from "react-hook-form"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { Spinner } from "@/components/ui/spinner"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import type { FormDefinition, FormField } from "@/features/forms/types"
+import { ApiError, errorMessage } from "@/lib/api/errors"
 import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
+import type { FileItem } from "./upload-context"
+
+export interface ThankYou {
+  title?: string | null
+  message?: string | null
+}
 
 interface FormRendererProps {
   title: string
   description?: string | null
   definition: FormDefinition
-  /** Preview: validates like the real form but saves nothing. */
+  /** Preview: validates like the real form but saves nothing (file questions can't be answered). */
   preview?: boolean
-  onSubmit?: (answers: Answers) => void | Promise<void>
+  submitLabel?: string | null
+  thankYou?: ThankYou
+  /** Rendered above the submit button on the last page (honeypot, bot challenge). */
+  beforeSubmit?: ReactNode
+  /** Return a thank-you override, or throw ApiError (422 issues are shown on their fields). */
+  onSubmit?: (answers: Answers) => Promise<ThankYou | void> | ThankYou | void
+}
+
+/** Answers as the API expects them: files become their upload ids. */
+export function toApiAnswers(definition: FormDefinition, values: Answers, hidden: Record<string, string> = {}): Answers {
+  const out: Answers = { ...hidden }
+  for (const [id, value] of Object.entries(values)) {
+    out[id] = definition.fields[id]?.type === "file_upload" ? ((value as FileItem[] | undefined) ?? []).flatMap((f) => (f.uploadId ? [f.uploadId] : [])) : value
+  }
+  return out
 }
 
 /** What respondents see. Classic layout, one page at a time, validated per page. */
-export function FormRenderer({ title, description, definition, preview = false, onSubmit }: FormRendererProps) {
+export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, onSubmit }: FormRendererProps) {
   const pages = useMemo(
     () => definition.pages.map((p) => p.fieldIds.map((id) => definition.fields[id]).filter((f): f is FormField => !!f && f.type !== "hidden")),
     [definition],
   )
   const allFields = useMemo(() => pages.flat(), [pages])
-  const schema = useMemo(() => answersSchema(allFields), [allFields])
+  const schema = useMemo(() => answersSchema(allFields, { filesOptional: preview }), [allFields, preview])
   const defaults = useMemo(() => Object.fromEntries(allFields.filter(collectsAnswer).map((f) => [f.id, emptyAnswer(f)])), [allFields])
 
   const form = useForm<FieldValues>({ resolver: zodResolver(schema), defaultValues: defaults, mode: "onTouched" })
   const [pageIndex, setPageIndex] = useState(0)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<ThankYou | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
 
   const page = pages[pageIndex] ?? []
@@ -48,16 +72,38 @@ export function FormRenderer({ title, description, definition, preview = false, 
     if (await form.trigger(names, { shouldFocus: true })) goTo(pageIndex + 1)
   }
 
-  const submit = form.handleSubmit(async (answers) => {
-    await onSubmit?.(answers)
-    setDone(true)
-  })
+  /** Server-side validation can still fail (e.g. an option removed since load): show it on the field. */
+  const showServerErrors = (error: ApiError) => {
+    const issues = error.fieldIssues.filter((i) => i.path.startsWith("answers."))
+    if (issues.length === 0) return false
+    let firstPage = pages.length
+    for (const issue of issues) {
+      const id = issue.path.split(".")[1]!
+      form.setError(id, { type: "server", message: issue.message })
+      firstPage = Math.min(firstPage, pages.findIndex((p) => p.some((f) => f.id === id)))
+    }
+    if (firstPage >= 0 && firstPage < pages.length) goTo(firstPage)
+    return true
+  }
+
+  const submit = (event: React.FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(async (answers) => {
+      setFormError(null)
+      try {
+        const result = await onSubmit?.(answers)
+        setDone(result ?? thankYou ?? {})
+      } catch (error) {
+        if (error instanceof ApiError && showServerErrors(error)) return
+        setFormError(errorMessage(error))
+      }
+    })(event)
 
   if (done) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
+      <div className="flex flex-col items-center gap-3 py-16 text-center" role="status">
         <CircleCheckIcon className="size-10 text-emerald-600" />
-        <h2 className="text-xl font-semibold">Thanks for your response!</h2>
+        <h2 className="text-xl font-semibold">{done.title || "Thanks for your response!"}</h2>
+        {done.message && <p className="max-w-md whitespace-pre-line text-muted-foreground">{done.message}</p>}
         {preview && <p className="text-sm text-muted-foreground">This was a preview, so nothing was saved.</p>}
         {preview && (
           <Button
@@ -65,7 +111,7 @@ export function FormRenderer({ title, description, definition, preview = false, 
             onClick={() => {
               form.reset(defaults)
               setPageIndex(0)
-              setDone(false)
+              setDone(null)
             }}
           >
             Start again
@@ -75,9 +121,11 @@ export function FormRenderer({ title, description, definition, preview = false, 
     )
   }
 
+  const submitting = form.formState.isSubmitting
+
   return (
-    <form onSubmit={isLast ? submit : (e) => (e.preventDefault(), void next())} noValidate className="flex flex-col gap-8">
-      <div ref={top} className="space-y-2">
+    <form onSubmit={(e) => (isLast ? void submit(e) : (e.preventDefault(), void next()))} noValidate className="flex flex-col gap-8">
+      <div ref={top} className="scroll-mt-6 space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="whitespace-pre-line text-muted-foreground">{description}</p>}
         {pages.length > 1 && (
@@ -90,7 +138,7 @@ export function FormRenderer({ title, description, definition, preview = false, 
         )}
       </div>
 
-      {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions yet.</p>}
+      {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions.</p>}
 
       {page.map((field) =>
         collectsAnswer(field) ? (
@@ -125,14 +173,24 @@ export function FormRenderer({ title, description, definition, preview = false, 
         ),
       )}
 
+      {isLast && beforeSubmit}
+
+      {formError && (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
+      )}
+
       <div className={cn("flex gap-2", pageIndex > 0 ? "justify-between" : "justify-end")}>
         {pageIndex > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(pageIndex - 1)}>
+          <Button type="button" variant="outline" onClick={() => goTo(pageIndex - 1)} disabled={submitting}>
             Back
           </Button>
         )}
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {isLast ? "Submit" : "Next"}
+        <Button type="submit" disabled={submitting} className="min-w-28">
+          {submitting && <Spinner data-icon="inline-start" />}
+          {isLast ? submitLabel || "Submit" : "Next"}
         </Button>
       </div>
     </form>

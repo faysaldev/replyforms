@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import type { FormField } from "@/features/forms/types"
+import { FileUploadControl } from "@/features/renderer/file-upload-control"
+import { useUploader, type FileItem } from "@/features/renderer/upload-context"
 import { cn } from "@/lib/utils"
 
 export interface FieldControlProps {
@@ -52,6 +54,7 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
   )
   const v = field.validation ?? {}
   const options = field.options ?? []
+  const uploader = useUploader()
 
   switch (field.type) {
     case "short_text":
@@ -197,6 +200,19 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
     }
 
     case "file_upload":
+      if (uploader && !disabled) {
+        return (
+          <FileUploadControl
+            field={field}
+            id={id}
+            value={Array.isArray(value) ? (value as FileItem[]) : []}
+            onChange={(next) => onChange?.(next)}
+            onBlur={onBlur}
+            invalid={invalid}
+            upload={uploader}
+          />
+        )
+      }
       return (
         <div
           id={id}

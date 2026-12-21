@@ -35,7 +35,15 @@ export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 px-3 py-6">
           <div className={cn("mx-auto rounded-2xl border bg-background p-6 shadow-sm transition-[max-width] md:p-10", device === "desktop" ? "max-w-2xl" : "max-w-[390px]")}>
             {/* Remount on edits so the preview never shows stale answers for changed fields. */}
-            <FormRenderer key={changeId} title={form.title} description={form.description} definition={def} preview />
+            <FormRenderer
+              key={changeId}
+              title={form.title}
+              description={form.description}
+              definition={def}
+              submitLabel={form.settings.submitLabel}
+              thankYou={{ title: form.settings.thankYouTitle, message: form.settings.thankYouMessage }}
+              preview
+            />
           </div>
         </div>
       </DialogContent>
