@@ -96,7 +96,12 @@ export function HomeView() {
       <section aria-labelledby="get-started" className="space-y-3">
         <h2 id="get-started" className="text-sm font-medium text-muted-foreground">Get started</h2>
         <div className="grid gap-4 md:grid-cols-3">
-          <StartCard icon={FileTextIcon} title="Create your first form" description="Drag and drop fields, then share a link." soon />
+          <StartCard
+            icon={FileTextIcon}
+            title="Create your first form"
+            description="Drag and drop fields, then share a link."
+            href={workspacePath(workspace.slug, can("EDITOR") ? "/forms?new=1" : "/forms")}
+          />
           <StartCard
             icon={UserPlusIcon}
             title="Invite your team"

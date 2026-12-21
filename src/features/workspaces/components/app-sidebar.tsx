@@ -42,6 +42,8 @@ interface NavItem {
   href?: string
   /** Extra query that must match for the item to be active. */
   tab?: string
+  /** Also active on nested routes (e.g. the builder under /forms). */
+  prefix?: boolean
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -55,7 +57,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: "Workflow",
     items: [
-      { label: "Forms", icon: FileTextIcon },
+      { label: "Forms", icon: FileTextIcon, href: "/forms", prefix: true },
       { label: "Responses", icon: InboxIcon },
       { label: "Insights", icon: ChartColumnIcon },
       { label: "Automations", icon: BotIcon },
@@ -90,6 +92,7 @@ function ReadySidebar() {
   const isActive = (item: NavItem) => {
     if (item.href === undefined) return false
     const target = workspacePath(workspace.slug, item.href)
+    if (item.prefix) return pathname === target || pathname.startsWith(`${target}/`)
     return pathname === target && (item.tab === undefined || item.tab === tab)
   }
 

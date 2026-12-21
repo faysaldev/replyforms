@@ -1,0 +1,140 @@
+"use client"
+
+import { createContext, useContext } from "react"
+import { createStore, useStore, type StoreApi } from "zustand"
+import type { FormDefinition } from "@/features/forms/types"
+
+const HISTORY_LIMIT = 100
+/** Consecutive edits to the same input within this window become one undo step. */
+const COALESCE_MS = 1000
+
+export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "conflict"
+
+export interface BuilderState {
+  def: FormDefinition
+  selectedId: string | null
+  past: FormDefinition[]
+  future: FormDefinition[]
+  /** Increments on every content change; the autosaver compares it with savedChangeId. */
+  changeId: number
+  /** Publish problems by field id (or "form"), cleared as the user edits that field. */
+  issues: Record<string, string[]>
+  save: { status: SaveStatus; revision: number; savedChangeId: number; savedAt: string | null; error: string | null }
+
+  apply: (edit: (def: FormDefinition) => FormDefinition, opts?: { select?: string | null; coalesceKey?: string; touches?: string }) => void
+  select: (id: string | null) => void
+  undo: () => void
+  redo: () => void
+  setIssues: (issues: Record<string, string[]>) => void
+  /** Replace everything with a server copy (initial load, restore, reload after conflict). */
+  reset: (def: FormDefinition, revision: number, savedAt: string) => void
+  patchSave: (patch: Partial<BuilderState["save"]>) => void
+}
+
+export const isDirty = (s: BuilderState) => s.changeId !== s.save.savedChangeId
+
+export function createBuilderStore(def: FormDefinition, revision: number, savedAt: string): StoreApi<BuilderState> {
+  let lastCoalesce: { key: string; at: number } | null = null
+
+  return createStore<BuilderState>((set, get) => ({
+    def,
+    selectedId: null,
+    past: [],
+    future: [],
+    changeId: 0,
+    issues: {},
+    save: { status: "saved", revision, savedChangeId: 0, savedAt, error: null },
+
+    apply: (edit, opts = {}) => {
+      const state = get()
+      const next = edit(state.def)
+      if (next === state.def) {
+        if (opts.select !== undefined) set({ selectedId: opts.select })
+        return
+      }
+      const now = Date.now()
+      const coalesce = opts.coalesceKey !== undefined && lastCoalesce?.key === opts.coalesceKey && now - lastCoalesce.at < COALESCE_MS
+      lastCoalesce = opts.coalesceKey ? { key: opts.coalesceKey, at: now } : null
+
+      const issues = opts.touches && state.issues[opts.touches] ? omit(state.issues, opts.touches) : state.issues
+      set({
+        def: next,
+        past: coalesce ? state.past : [...state.past, state.def].slice(-HISTORY_LIMIT),
+        future: [],
+        changeId: state.changeId + 1,
+        issues,
+        selectedId: opts.select !== undefined ? opts.select : state.selectedId,
+        save: state.save.status === "saved" ? { ...state.save, status: "dirty" } : state.save,
+      })
+    },
+
+    select: (id) => set({ selectedId: id }),
+
+    undo: () => {
+      const { past, def, future, changeId, save, selectedId } = get()
+      const previous = past.at(-1)
+      if (!previous) return
+      lastCoalesce = null
+      set({
+        def: previous,
+        past: past.slice(0, -1),
+        future: [def, ...future],
+        changeId: changeId + 1,
+        selectedId: selectedId && previous.fields[selectedId] ? selectedId : null,
+        save: save.status === "saved" ? { ...save, status: "dirty" } : save,
+      })
+    },
+
+    redo: () => {
+      const { past, def, future, changeId, save, selectedId } = get()
+      const next = future[0]
+      if (!next) return
+      lastCoalesce = null
+      set({
+        def: next,
+        past: [...past, def],
+        future: future.slice(1),
+        changeId: changeId + 1,
+        selectedId: selectedId && next.fields[selectedId] ? selectedId : null,
+        save: save.status === "saved" ? { ...save, status: "dirty" } : save,
+      })
+    },
+
+    setIssues: (issues) => set({ issues }),
+
+    reset: (nextDef, nextRevision, savedAt) => {
+      lastCoalesce = null
+      const changeId = get().changeId + 1
+      set({
+        def: nextDef,
+        past: [],
+        future: [],
+        changeId,
+        issues: {},
+        selectedId: null,
+        save: { status: "saved", revision: nextRevision, savedChangeId: changeId, savedAt, error: null },
+      })
+    },
+
+    patchSave: (patch) => set((s) => ({ save: { ...s.save, ...patch } })),
+  }))
+}
+
+function omit<T extends Record<string, unknown>>(obj: T, key: string): T {
+  const rest = { ...obj }
+  delete rest[key]
+  return rest
+}
+
+export const BuilderStoreContext = createContext<StoreApi<BuilderState> | null>(null)
+
+export function useBuilderStoreApi(): StoreApi<BuilderState> {
+  const store = useContext(BuilderStoreContext)
+  if (!store) throw new Error("Builder components must be inside <BuilderStoreContext>")
+  return store
+}
+
+/** Subscribe to a slice of builder state (re-renders only when that slice changes). */
+export function useBuilder<T>(selector: (state: BuilderState) => T): T {
+  return useStore(useBuilderStoreApi(), selector)
+}

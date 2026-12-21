@@ -14,6 +14,7 @@ pnpm dev                        # http://localhost:3100  (the API must be runnin
 | Script | What it does |
 |---|---|
 | `pnpm api:types` | Regenerates `src/lib/api/schema.d.ts` from the running API's `/openapi.json` (`OPENAPI_URL=` to override) |
+| `pnpm test` | Vitest unit tests (builder operations, store, answer validation) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm build` | checks |
 
 Run `pnpm api:types` whenever the server's routes or DTOs change: TypeScript then flags every call site that no longer matches.
@@ -26,7 +27,10 @@ src/
 ├─ features/<domain>/       api.ts (TanStack Query hooks) · schemas.ts (zod) · components/
 │  ├─ auth/                 login, register, forgot/reset password, verify email, Google button
 │  ├─ users/                me, profile, password, sessions
-│  └─ workspaces/           shell, sidebar, switcher, gate, settings (general, members, invites), invite acceptance
+│  ├─ workspaces/           shell, sidebar, switcher, gate, settings (general, members, invites), invite acceptance
+│  ├─ forms/                forms list, create dialog, actions menu, typed hooks
+│  ├─ builder/              the form builder (see below)
+│  └─ renderer/             what respondents see; used by the preview now, the public form in Phase 3
 ├─ components/app/          shared app components (TextField, SubmitButton, PageHeader…)
 ├─ components/ui/           shadcn/ui
 ├─ lib/api/                 typed openapi-fetch client, single-flight token refresh, ApiError
@@ -42,3 +46,19 @@ src/
   The API remains the real authority: if `/users/me` returns 401 the app clears cookies and goes to `/login`.
 - Layouts always render `{children}` (required for Next.js instant navigation). Each `/w/[workspace]` page is
   wrapped in `<WorkspacePage>`, which suspends on URL data and gates on session + workspace membership.
+
+## Form builder
+
+`/w/[workspace]/forms/[formId]/edit`
+
+- **State**: one zustand store per open form (`features/builder/store.ts`). Every edit is a pure function in
+  `lib/definition.ts` (unit tested), so the structure the server validates always holds. Undo/redo keeps 100 steps;
+  typing in one input within 1 s is a single step.
+- **Field types**: `fields/registry.tsx` (labels, icons, defaults, time estimates). `fields/field-control.tsx` renders
+  each type; the canvas shows it disabled, the preview and the public form use it live, so they always match.
+- **Autosave** (`hooks/use-autosave.ts`): 0.8 s after the last edit, one request at a time, each carrying the revision it
+  was based on. A 409 shows "Load latest / Keep mine" instead of overwriting another tab. Network errors retry with
+  backoff; closing the tab fires a keepalive save and warns while changes are unsaved.
+- **Publish** saves first, then publishes. A 422 puts each problem on its field and selects the first one.
+- **Shortcuts**: ⌘Z / ⇧⌘Z undo/redo · ⌘S save · ⌘D duplicate · Delete remove · Esc deselect.
+- **Small screens**: the palette and the field settings open as sheets.

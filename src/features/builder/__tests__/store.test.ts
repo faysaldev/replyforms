@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest"
+import type { FormDefinition } from "@/features/forms/types"
+import { addField, updateField } from "../lib/definition"
+import { createBuilderStore, isDirty } from "../store"
+
+const empty: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {} }
+
+describe("builder store", () => {
+  it("tracks dirtiness and supports undo / redo", () => {
+    const store = createBuilderStore(empty, 3, "2026-01-01T00:00:00Z")
+    const s = () => store.getState()
+    expect(isDirty(s())).toBe(false)
+
+    s().apply((d) => addField(d, { id: "a", type: "email", label: "Email" }, { pageId: "p1" }), { select: "a" })
+    expect(s().selectedId).toBe("a")
+    expect(isDirty(s())).toBe(true)
+    expect(s().save.status).toBe("dirty")
+
+    s().undo()
+    expect(s().def).toEqual(empty)
+    expect(s().selectedId).toBeNull() // selection of a field that no longer exists is cleared
+    s().redo()
+    expect(Object.keys(s().def.fields)).toEqual(["a"])
+  })
+
+  it("coalesces rapid edits of one input into a single undo step", () => {
+    vi.useFakeTimers()
+    const store = createBuilderStore(empty, 0, "")
+    const s = () => store.getState()
+    s().apply((d) => addField(d, { id: "a", type: "short_text", label: "" }, { pageId: "p1" }))
+    for (const label of ["N", "Na", "Nam", "Name"]) {
+      s().apply((d) => updateField(d, "a", { label }), { coalesceKey: "a.label" })
+      vi.advanceTimersByTime(100)
+    }
+    expect(s().past).toHaveLength(2) // add + one typing burst
+    s().undo()
+    expect(s().def.fields.a!.label).toBe("")
+    vi.useRealTimers()
+  })
+
+  it("clears publish issues for a field when it is edited, and reset marks everything saved", () => {
+    const store = createBuilderStore(empty, 0, "")
+    const s = () => store.getState()
+    s().apply((d) => addField(d, { id: "a", type: "short_text", label: "" }, { pageId: "p1" }))
+    s().setIssues({ a: ["Question text is required"], form: ["x"] })
+    s().apply((d) => updateField(d, "a", { label: "Hi" }), { touches: "a" })
+    expect(s().issues).toEqual({ form: ["x"] })
+
+    s().reset(empty, 9, "2026-01-02T00:00:00Z")
+    expect(isDirty(s())).toBe(false)
+    expect(s().save).toMatchObject({ status: "saved", revision: 9 })
+    expect(s().past).toEqual([])
+  })
+})
