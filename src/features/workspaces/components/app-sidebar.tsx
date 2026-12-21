@@ -3,11 +3,9 @@
 import {
   BellIcon,
   BotIcon,
-  ChartColumnIcon,
   ContactIcon,
   FileTextIcon,
   HomeIcon,
-  InboxIcon,
   ListTodoIcon,
   SettingsIcon,
   UsersIcon,
@@ -58,8 +56,6 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Workflow",
     items: [
       { label: "Forms", icon: FileTextIcon, href: "/forms", prefix: true },
-      { label: "Responses", icon: InboxIcon },
-      { label: "Insights", icon: ChartColumnIcon },
       { label: "Automations", icon: BotIcon },
     ],
   },

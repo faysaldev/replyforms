@@ -163,7 +163,11 @@ export function FormsView() {
                     </div>
                   </TableCell>
                   <TableCell className="hidden text-right tabular-nums md:table-cell">{form.questionCount}</TableCell>
-                  <TableCell className="hidden text-right tabular-nums md:table-cell">{form.responseCount}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums md:table-cell">
+                    <Link href={workspacePath(workspace.slug, `/forms/${form.id}/responses`)} className="underline-offset-4 hover:underline">
+                      {form.responseCount}
+                    </Link>
+                  </TableCell>
                   <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
                     {formatRelative(form.updatedAt)}
                     {form.updatedBy.name && <> by {form.updatedBy.name}</>}

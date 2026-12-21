@@ -7,6 +7,7 @@ import { FormRenderer, toApiAnswers, type ThankYou } from "@/features/renderer/f
 import { UploadContext } from "@/features/renderer/upload-context"
 import { api, unwrap } from "@/lib/api/client"
 import type { PublicForm } from "@/lib/api/server"
+import { createProgressTracker, sendEvent, visitorIdFor } from "../tracking"
 import { createUploader } from "../upload"
 import { Turnstile } from "./turnstile"
 
@@ -43,9 +44,20 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   const [token, setToken] = useState<string | null>(null)
   const honeypot = useRef<HTMLInputElement>(null)
   const startedAt = useRef(0)
+  const visitorId = useRef("")
+  const order = useMemo(
+    () => form.schema.pages.flatMap((p) => p.fieldIds).filter((id) => !["heading", "text_block", "divider", "hidden"].includes(form.schema.fields[id]?.type ?? "")),
+    [form.schema],
+  )
+  const [onAnswer, setOnAnswer] = useState<((fieldId: string) => void) | undefined>(undefined)
   useEffect(() => {
     startedAt.current = Date.now()
-  }, [])
+    if (!form.open) return
+    visitorId.current = visitorIdFor(form.slug)
+    sendEvent(form.slug, visitorId.current, "view")
+    const track = createProgressTracker(form.slug, visitorId.current, order)
+    setOnAnswer(() => track)
+  }, [form.slug, form.open, order])
 
   if (!form.open) return <ClosedForm title={form.title} />
 
@@ -62,6 +74,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
           website: honeypot.current?.value || undefined,
           turnstileToken: token ?? undefined,
           referrer: document.referrer || undefined,
+          visitorId: visitorId.current || undefined,
         },
       }),
     )
@@ -84,6 +97,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
         description={form.description}
         definition={form.schema}
         submitLabel={form.settings.submitLabel}
+        onAnswer={onAnswer}
         onSubmit={submit}
         beforeSubmit={
           <>

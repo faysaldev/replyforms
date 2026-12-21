@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, type FieldValues } from "react-hook-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -30,6 +30,8 @@ interface FormRendererProps {
   thankYou?: ThankYou
   /** Rendered above the submit button on the last page (honeypot, bot challenge). */
   beforeSubmit?: ReactNode
+  /** Called when a question gets a (non-empty) answer: drives start / progress analytics. */
+  onAnswer?: (fieldId: string) => void
   /** Return a thank-you override, or throw ApiError (422 issues are shown on their fields). */
   onSubmit?: (answers: Answers) => Promise<ThankYou | void> | ThankYou | void
 }
@@ -44,7 +46,7 @@ export function toApiAnswers(definition: FormDefinition, values: Answers, hidden
 }
 
 /** What respondents see. Classic layout, one page at a time, validated per page. */
-export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, onSubmit }: FormRendererProps) {
+export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, onAnswer, onSubmit }: FormRendererProps) {
   const pages = useMemo(
     () => definition.pages.map((p) => p.fieldIds.map((id) => definition.fields[id]).filter((f): f is FormField => !!f && f.type !== "hidden")),
     [definition],
@@ -58,6 +60,23 @@ export function FormRenderer({ title, description, definition, preview = false, 
   const [done, setDone] = useState<ThankYou | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
+
+  const answerRef = useRef(onAnswer)
+  useEffect(() => {
+    answerRef.current = onAnswer
+  }, [onAnswer])
+  // subscribe() observes value changes without re-rendering the form (unlike watch()).
+  useEffect(
+    () =>
+      form.subscribe({
+        formState: { values: true },
+        callback: ({ values, name }) => {
+          const v = name ? (values as Record<string, unknown>)[name] : undefined
+          if (name && v !== undefined && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0)) answerRef.current?.(name)
+        },
+      }),
+    [form],
+  )
 
   const page = pages[pageIndex] ?? []
   const isLast = pageIndex >= pages.length - 1

@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { usePublishForm, useUnarchiveForm, useUnpublishForm } from "@/features/forms/api"
 import { FormActionsMenu } from "@/features/forms/components/form-actions-menu"
+import { FormTabs } from "@/features/forms/components/form-tabs"
 import { StatusBadge } from "@/features/forms/components/status-badge"
 import { useWorkspace } from "@/features/workspaces/context"
 import { ApiError, errorMessage } from "@/lib/api/errors"
@@ -155,7 +156,10 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { o
           </span>
         </nav>
         <StatusBadge status={form.status} className="ml-1 hidden sm:inline-flex" />
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="mx-auto hidden md:block">
+          <FormTabs workspaceSlug={workspace.slug} formId={form.id} responseCount={form.responseCount} />
+        </div>
+        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Version history" onClick={onVersions}>
@@ -213,17 +217,11 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { o
           </Button>
         </Meta>
         <div className="ml-auto flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              {/* span: disabled buttons don't fire pointer events, the tooltip needs a live trigger */}
-              <span tabIndex={0}>
-                <Button variant="outline" disabled>
-                  <FileTextIcon data-icon="inline-start" /> PDF Preview
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>PDF export arrives with responses (Phase 4)</TooltipContent>
-          </Tooltip>
+          <Button variant="outline" asChild>
+            <a href={`/print/forms/${form.id}`} target="_blank" rel="noreferrer">
+              <FileTextIcon data-icon="inline-start" /> PDF Preview
+            </a>
+          </Button>
           <Button variant="outline" onClick={onPreview}>
             <EyeIcon data-icon="inline-start" /> Preview Form
           </Button>

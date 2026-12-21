@@ -1,0 +1,22 @@
+"use client"
+
+import { useQuery } from "@tanstack/react-query"
+import { api, unwrap } from "@/lib/api/client"
+import type { components } from "@/lib/api/schema"
+import { queryKeys } from "@/lib/query-keys"
+
+export type Range = "7d" | "30d" | "90d" | "365d" | "all"
+export type Overview = components["schemas"]["AnalyticsOverview"]
+export type Funnel = components["schemas"]["AnalyticsFunnel"]
+export type QuestionSummary = components["schemas"]["QuestionSummary"]
+
+const opts = (formId: string, range: Range) => ({ params: { path: { formId }, query: { range } } })
+
+export const useOverview = (formId: string, range: Range) =>
+  useQuery({ queryKey: queryKeys.analytics(formId, "overview", range), queryFn: () => unwrap(api.GET("/forms/{formId}/analytics/overview", opts(formId, range))), placeholderData: (p) => p })
+
+export const useFunnel = (formId: string, range: Range) =>
+  useQuery({ queryKey: queryKeys.analytics(formId, "funnel", range), queryFn: () => unwrap(api.GET("/forms/{formId}/analytics/funnel", opts(formId, range))), placeholderData: (p) => p })
+
+export const useQuestions = (formId: string, range: Range) =>
+  useQuery({ queryKey: queryKeys.analytics(formId, "questions", range), queryFn: () => unwrap(api.GET("/forms/{formId}/analytics/questions", opts(formId, range))), placeholderData: (p) => p })

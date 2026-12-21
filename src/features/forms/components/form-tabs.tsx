@@ -1,0 +1,41 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { workspacePath } from "@/lib/navigation"
+import { cn } from "@/lib/utils"
+
+const TABS = [
+  { label: "Build", path: "edit" },
+  { label: "Responses", path: "responses" },
+  { label: "Insights", path: "insights" },
+] as const
+
+/** Build / Responses / Insights for one form (links, so each tab is a shareable URL). */
+export function FormTabs({ workspaceSlug, formId, responseCount }: { workspaceSlug: string; formId: string; responseCount?: number }) {
+  const pathname = usePathname()
+  return (
+    <nav aria-label="Form sections" className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+      {TABS.map((tab) => {
+        const href = workspacePath(workspaceSlug, `/forms/${formId}/${tab.path}`)
+        const active = pathname === href
+        return (
+          <Link
+            key={tab.path}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "rounded-md px-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              active && "bg-background text-foreground shadow-xs",
+            )}
+          >
+            {tab.label}
+            {tab.path === "responses" && responseCount !== undefined && responseCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums">{responseCount}</span>
+            )}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}

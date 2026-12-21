@@ -3,10 +3,21 @@ const relFmt = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
 
 export const formatDate = (iso: string) => dateFmt.format(new Date(iso))
 
-/** "in 6 days", "yesterday"… */
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 86_400],
+  ["month", 30 * 86_400],
+  ["week", 7 * 86_400],
+  ["day", 86_400],
+  ["hour", 3600],
+  ["minute", 60],
+]
+
+/** "just now", "5 minutes ago", "in 6 days", "yesterday"… (largest unit that fits). */
 export function formatRelative(iso: string) {
-  const days = Math.round((new Date(iso).getTime() - Date.now()) / 86_400_000)
-  if (Math.abs(days) >= 1) return relFmt.format(days, "day")
-  const hours = Math.round((new Date(iso).getTime() - Date.now()) / 3_600_000)
-  return relFmt.format(hours, "hour")
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000
+  if (Math.abs(seconds) < 45) return "just now"
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(seconds) >= size) return relFmt.format(Math.round(seconds / size), unit)
+  }
+  return relFmt.format(Math.round(seconds / 60), "minute")
 }

@@ -74,3 +74,15 @@ src/
   auto-resizes the iframe; `data-formforge-popup="SLUG"` on any element opens the form in a popup.
 - File questions upload straight to object storage with progress (presigned PUT), then submit the upload ids.
 - Optional bot challenge: set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` here and `TURNSTILE_SECRET` on the API.
+
+## Responses, insights and PDFs
+
+- `/w/<ws>/forms/<id>/responses`: TanStack Table with filters in the URL (`?status=spam&range=7d&q=…&response=<id>`),
+  column visibility remembered per form, bulk spam/delete, a detail drawer with file downloads, CSV export
+  (direct download, or a background export with an emailed link for > 10,000 rows).
+- `/w/<ws>/forms/<id>/insights`: views/starts/responses/completion rate/time, daily chart, drop-off funnel and
+  per-question summaries (shadcn charts / Recharts; choice lists are plain HTML bars for long labels).
+- `/print/forms/<id>` and `/print/responses/<id>`: paper layouts that open the browser's print dialog
+  ("Save as PDF"), so no server-side PDF engine is needed.
+- The public form sends `view` on load, `start` on the first answer and `progress` when a new furthest question is
+  answered (a handful of requests per respondent), plus `visitorId` with the submission.
