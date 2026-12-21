@@ -13,6 +13,11 @@ export type FieldType = FormField["type"]
 export type FieldOption = S["FieldOption"]
 export type FieldValidation = S["FieldValidation"]
 export type LeadMapping = NonNullable<FormField["leadMapping"]>
+export type LogicRule = S["LogicRule"]
+export type LogicCondition = S["LogicCondition"]
+export type LogicOp = LogicCondition["op"]
+export type FormSettings = S["FormSettings"]
+export type FormTheme = S["FormTheme"]
 
 export const FORM_TYPES = ["Survey", "Lead form", "Registration", "Feedback", "Application", "Grant form", "Quiz", "Other"]
 

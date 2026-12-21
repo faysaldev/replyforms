@@ -3,7 +3,7 @@ import type { FormDefinition } from "@/features/forms/types"
 import { addField, updateField } from "../lib/definition"
 import { createBuilderStore, isDirty } from "../store"
 
-const empty: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {} }
+const empty: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] }
 
 describe("builder store", () => {
   it("tracks dirtiness and supports undo / redo", () => {

@@ -9,6 +9,7 @@ const def = (): FormDefinition => ({
     { id: "p2", fieldIds: ["c"] },
   ],
   fields: { a: f("a"), b: f("b"), c: f("c") },
+  logic: [],
 })
 const layout = (d: FormDefinition) => d.pages.map((p) => p.fieldIds.join(""))
 
@@ -63,11 +64,30 @@ describe("definition operations", () => {
     expect(withPage.pages.map((p) => p.id)).toEqual(["p1", pageId, "p2"])
     expect(layout(removePage(def(), "p2"))).toEqual(["abc"])
     expect(layout(removePage(def(), "p1"))).toEqual(["abc"])
-    const single: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {} }
+    const single: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] }
     expect(removePage(single, "p1")).toBe(single) // never zero pages
   })
 
   it("lists fields in page order", () => {
     expect(orderedFields(moveField(def(), "c", { pageId: "p1", index: 0 })).map((x) => x.id)).toEqual(["c", "a", "b"])
+  })
+})
+
+describe("logic stays consistent with the structure", () => {
+  it("deleting a question removes rules and conditions that use it", () => {
+    const withRules: FormDefinition = {
+      ...def(),
+      logic: [
+        { id: "r1", match: "all", action: "show", targetFieldId: "b", conditions: [{ fieldId: "a", op: "is_not_empty" }] },
+        { id: "r2", match: "any", action: "show", targetFieldId: "c", conditions: [{ fieldId: "a", op: "is_empty" }, { fieldId: "b", op: "is_empty" }] },
+      ],
+    }
+    expect(removeField(withRules, "b").logic).toEqual([{ id: "r2", match: "any", action: "show", targetFieldId: "c", conditions: [{ fieldId: "a", op: "is_empty" }] }])
+    expect(removeField(withRules, "a").logic).toEqual([{ id: "r2", match: "any", action: "show", targetFieldId: "c", conditions: [{ fieldId: "b", op: "is_empty" }] }])
+  })
+
+  it("removing a page drops jumps from or to it", () => {
+    const withJump: FormDefinition = { ...def(), logic: [{ id: "r1", match: "all", action: "jump", fromPageId: "p1", targetPageId: "p2", conditions: [{ fieldId: "a", op: "is_empty" }] }] }
+    expect(removePage(withJump, "p2").logic).toEqual([])
   })
 })

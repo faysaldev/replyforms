@@ -79,6 +79,22 @@ export function useUpdateFormSettings(formId: string) {
   })
 }
 
+export function useUpdateFormTheme(formId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (theme: Form["theme"]) => (await unwrap(api.PUT("/forms/{formId}/theme", { ...byForm(formId), body: theme }))).form,
+    onSuccess: (form) => qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, theme: form.theme, updatedAt: form.updatedAt, updatedBy: form.updatedBy } : form)),
+  })
+}
+
+/** Uploads a theme image straight to storage; resolves with its file id. */
+export async function uploadFormAsset(formId: string, file: File): Promise<string> {
+  const ticket = await unwrap(api.POST("/forms/{formId}/assets", { ...byForm(formId), body: { fileName: file.name, contentType: file.type, size: file.size } }))
+  const res = await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: file })
+  if (!res.ok) throw new Error(`Upload failed (${res.status})`)
+  return ticket.uploadId
+}
+
 /** Not a hook: the autosave controller calls it directly so it can serialise requests. */
 export function saveDraft(formId: string, schema: FormDefinition, baseRevision: number) {
   return unwrap(api.PATCH("/forms/{formId}/draft", { ...byForm(formId), body: { schema, baseRevision } }))

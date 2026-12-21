@@ -47,6 +47,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
   const { readOnly, dropIndicator, insertingDrag } = useBuilderContext()
   const selected = useBuilder((s) => s.selectedId === field.id)
   const issues = useBuilder((s) => s.issues[field.id])
+  const conditional = useBuilder((s) => (s.def.logic ?? []).some((r) => r.targetFieldId === field.id))
   const meta = FIELD_REGISTRY[field.type]
   const data: DragData = { kind: "field", fieldId: field.id, pageId }
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -111,6 +112,11 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
             )}
             {!isLayout && field.description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground">{field.description}</p>}
           </div>
+          {conditional && (
+            <span className="inline-flex shrink-0 items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 group-hover/card:hidden group-focus-within/card:hidden dark:bg-violet-950 dark:text-violet-300">
+              Conditional
+            </span>
+          )}
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground group-hover/card:hidden group-focus-within/card:hidden">
             <meta.icon className="size-3" />
             {meta.label}

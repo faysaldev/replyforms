@@ -86,3 +86,19 @@ src/
   ("Save as PDF"), so no server-side PDF engine is needed.
 - The public form sends `view` on load, `start` on the first answer and `progress` when a new furthest question is
   answered (a handful of requests per respondent), plus `visitorId` with the submission.
+
+## Logic, design, integrations and emails
+
+- **Logic** (builder header → Logic): one card per rule; questions affected by a rule show a "Conditional" badge.
+  `features/logic/engine.ts` mirrors the server engine (parity tests in `__tests__/engine.test.ts`), so the preview and
+  the live form show, hide, require and skip pages exactly as the server validates them.
+- **Design**: presets, colours, font, corners, logo and "hide branding", with a live preview. Themes render through
+  `features/themes/themed-form-frame.tsx` (CSS variables, readable text colour picked from luminance) on `/f`, `/embed`
+  and in the preview.
+- **Integrations**: add a webhook (the signing secret is shown once), pause/resume, send a test, rotate the secret,
+  see the last delivery; connect Google Sheets when the API has Google configured.
+- **Settings → After submit / Emails**: "save unfinished responses" (Partial tab in Responses) and the confirmation
+  email with answer tokens.
+- **Drafts**: the public form keeps answers in `localStorage` per form version and restores them with a "Start over"
+  option; they are cleared after submitting.
+

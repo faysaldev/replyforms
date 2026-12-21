@@ -1,4 +1,4 @@
-import type { FormDefinition, FormField } from "@/features/forms/types"
+import type { FormDefinition, FormField, LogicRule } from "@/features/forms/types"
 import { newId } from "./ids"
 
 /**
@@ -28,6 +28,7 @@ const insertAt = <T,>(list: T[], item: T, index = list.length) => {
 
 export function addField(def: FormDefinition, field: FormField, at: Position): FormDefinition {
   return {
+    ...def,
     fields: { ...def.fields, [field.id]: field },
     pages: def.pages.map((p) => (p.id === at.pageId ? { ...p, fieldIds: insertAt(p.fieldIds, field.id, at.index) } : p)),
   }
@@ -46,7 +47,19 @@ export function removeField(def: FormDefinition, fieldId: string): FormDefinitio
   if (!def.fields[fieldId]) return def
   const fields = { ...def.fields }
   delete fields[fieldId]
-  return { fields, pages: def.pages.map((p) => ({ ...p, fieldIds: p.fieldIds.filter((id) => id !== fieldId) })) }
+  return {
+    fields,
+    pages: def.pages.map((p) => ({ ...p, fieldIds: p.fieldIds.filter((id) => id !== fieldId) })),
+    logic: withoutField(def.logic ?? [], fieldId),
+  }
+}
+
+/** Rules can't point at a deleted question: drop its conditions, and rules left empty or targeting it. */
+function withoutField(rules: LogicRule[], fieldId: string): LogicRule[] {
+  return rules
+    .filter((r) => r.targetFieldId !== fieldId)
+    .map((r) => (r.conditions.some((c) => c.fieldId === fieldId) ? { ...r, conditions: r.conditions.filter((c) => c.fieldId !== fieldId) } : r))
+    .filter((r) => r.conditions.length > 0)
 }
 
 /** Copies a field (fresh field and option ids) directly below the original. */
@@ -102,7 +115,11 @@ export function removePage(def: FormDefinition, pageId: string): FormDefinition 
   const pages = def.pages.map((p, i) =>
     i === mergeInto ? { ...p, fieldIds: index === 0 ? [...removed.fieldIds, ...p.fieldIds] : [...p.fieldIds, ...removed.fieldIds] } : p,
   )
-  return { ...def, pages: pages.filter((_, i) => i !== index) }
+  return {
+    ...def,
+    pages: pages.filter((_, i) => i !== index),
+    logic: (def.logic ?? []).filter((r) => r.fromPageId !== pageId && r.targetPageId !== pageId),
+  }
 }
 
 export function renamePage(def: FormDefinition, pageId: string, title: string): FormDefinition {
@@ -111,3 +128,8 @@ export function renamePage(def: FormDefinition, pageId: string, title: string): 
 
 export const orderedFields = (def: FormDefinition): FormField[] =>
   def.pages.flatMap((p) => p.fieldIds.map((id) => def.fields[id]!).filter(Boolean))
+
+// ── logic rules ─────────────────────────────────────────────
+export const addRule = (def: FormDefinition, rule: LogicRule): FormDefinition => ({ ...def, logic: [...(def.logic ?? []), rule] })
+export const updateRule = (def: FormDefinition, rule: LogicRule): FormDefinition => ({ ...def, logic: (def.logic ?? []).map((r) => (r.id === rule.id ? rule : r)) })
+export const removeRule = (def: FormDefinition, ruleId: string): FormDefinition => ({ ...def, logic: (def.logic ?? []).filter((r) => r.id !== ruleId) })

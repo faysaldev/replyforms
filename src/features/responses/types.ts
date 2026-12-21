@@ -4,7 +4,7 @@ type S = components["schemas"]
 export type Submission = S["Submission"]
 export type ResponseColumn = S["ResponseColumn"]
 export type FileAnswer = S["FileAnswer"]
-export type StatusFilter = "complete" | "spam" | "all"
+export type StatusFilter = "complete" | "partial" | "spam" | "all"
 
 export interface ResponseFilters {
   status: StatusFilter

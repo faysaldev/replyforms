@@ -2,7 +2,7 @@
 
 import { LockIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FormRenderer, toApiAnswers, type ThankYou } from "@/features/renderer/form-renderer"
 import { UploadContext } from "@/features/renderer/upload-context"
 import { api, unwrap } from "@/lib/api/client"
@@ -59,6 +59,57 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
     setOnAnswer(() => track)
   }, [form.slug, form.open, order])
 
+  const draftKey = `ff:draft:${form.slug}:v${form.version}`
+  const fileFields = useMemo(() => new Set(Object.values(form.schema.fields).filter((f) => f.type === "file_upload").map((f) => f.id)), [form.schema])
+  const withoutFiles = useCallback((values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !fileFields.has(id))), [fileFields])
+  const timers = useRef<{ draft?: ReturnType<typeof setTimeout>; partial?: ReturnType<typeof setTimeout> }>({})
+  useEffect(() => {
+    const t = timers.current
+    return () => {
+      clearTimeout(t.draft)
+      clearTimeout(t.partial)
+    }
+  }, [])
+
+  /** Drafts stay in this browser; partial responses (if the owner enabled them) go to the server. */
+  const onValuesChange = useCallback(
+    (values: Record<string, unknown>) => {
+      clearTimeout(timers.current.draft)
+      timers.current.draft = setTimeout(() => {
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(withoutFiles(values)))
+        } catch {
+          /* storage full or blocked: drafts are a convenience */
+        }
+      }, 800)
+      if (!form.settings.savePartials || !visitorId.current) return
+      clearTimeout(timers.current.partial)
+      timers.current.partial = setTimeout(() => {
+        const answers = Object.fromEntries(Object.entries(toApiAnswers(form.schema, withoutFiles(values), hidden)).filter(([, v]) => v !== "" && v !== undefined && !(Array.isArray(v) && v.length === 0)))
+        if (Object.keys(answers).length === 0) return
+        void api
+          .POST("/public/forms/{slug}/partial", { params: { path: { slug: form.slug } }, body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined } })
+          .catch(() => undefined)
+      }, 4000)
+    },
+    [draftKey, form.schema, form.settings.savePartials, form.slug, hidden, withoutFiles],
+  )
+  const loadDraft = useCallback(() => {
+    try {
+      return JSON.parse(localStorage.getItem(draftKey) ?? "null") as Record<string, unknown> | null
+    } catch {
+      return null
+    }
+  }, [draftKey])
+  const clearDraft = useCallback(() => {
+    clearTimeout(timers.current.draft)
+    try {
+      localStorage.removeItem(draftKey)
+    } catch {
+      /* ignore */
+    }
+  }, [draftKey])
+
   if (!form.open) return <ClosedForm title={form.title} />
 
   const challenge = form.requiresChallenge && TURNSTILE_SITE_KEY
@@ -78,6 +129,8 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
         },
       }),
     )
+    clearTimeout(timers.current.partial)
+    clearDraft()
     onSubmitted?.()
     if (receipt.redirectUrl) {
       // In an embed, take the whole page to the destination, not just the iframe.
@@ -98,6 +151,10 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
         definition={form.schema}
         submitLabel={form.settings.submitLabel}
         onAnswer={onAnswer}
+        extraAnswers={hidden}
+        loadDraft={loadDraft}
+        onDiscardDraft={clearDraft}
+        onValuesChange={onValuesChange}
         onSubmit={submit}
         beforeSubmit={
           <>

@@ -13,5 +13,7 @@ export const queryKeys = {
   submissionList: (formId: string, filters: object) => ["forms", formId, "submissions", "list", filters] as const,
   submission: (id: string) => ["submissions", id] as const,
   exportJob: (jobId: string) => ["exports", jobId] as const,
+  integrations: (formId: string) => ["forms", formId, "integrations"] as const,
+  fileUrl: (fileId: string) => ["files", fileId] as const,
   analytics: (formId: string, kind: string, range: string) => ["forms", formId, "analytics", kind, range] as const,
 }

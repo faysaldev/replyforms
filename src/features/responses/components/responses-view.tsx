@@ -79,7 +79,7 @@ export function ResponsesView() {
   const pathname = usePathname()
   const params = useSearchParams()
 
-  const status = (["complete", "spam", "all"].includes(params.get("status") ?? "") ? params.get("status") : "complete") as StatusFilter
+  const status = (["complete", "partial", "spam", "all"].includes(params.get("status") ?? "") ? params.get("status") : "complete") as StatusFilter
   const preset = ((params.get("range") ?? "all") in DATE_PRESETS ? params.get("range") ?? "all" : "all") as DatePreset
   const [search, setSearch] = useState(params.get("q") ?? "")
   const q = useDebounced(search.trim(), 300)
@@ -182,6 +182,7 @@ export function ResponsesView() {
           <Tabs value={status} onValueChange={(v) => setParam({ status: v === "complete" ? null : v })}>
             <TabsList>
               <TabsTrigger value="complete">Responses</TabsTrigger>
+              <TabsTrigger value="partial">Partial</TabsTrigger>
               <TabsTrigger value="spam">Spam</TabsTrigger>
               <TabsTrigger value="all">All</TabsTrigger>
             </TabsList>
@@ -297,7 +298,7 @@ export function ResponsesView() {
                       <span className="inline-flex size-11 items-center justify-center rounded-xl border bg-muted/50">
                         <InboxIcon className="size-5 text-muted-foreground" />
                       </span>
-                      <p className="font-medium">{filtered ? "No responses match these filters" : status === "spam" ? "No spam. Nice." : "No responses yet"}</p>
+                      <p className="font-medium">{filtered ? "No responses match these filters" : status === "spam" ? "No spam. Nice." : status === "partial" ? "No unfinished responses (turn on “Save partial responses” in Settings)" : "No responses yet"}</p>
                       {!filtered && status === "complete" && (
                         <Button variant="outline" asChild>
                           <Link href={workspacePath(workspace.slug, `/forms/${formId}/edit`)}>

@@ -2,14 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Controller, useForm, type FieldValues } from "react-hook-form"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Controller, useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import type { FormDefinition, FormField } from "@/features/forms/types"
+import { computeLogic, nextPageIndex } from "@/features/logic/engine"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
@@ -30,6 +31,16 @@ interface FormRendererProps {
   thankYou?: ThankYou
   /** Rendered above the submit button on the last page (honeypot, bot challenge). */
   beforeSubmit?: ReactNode
+  /** Values that exist outside the inputs (hidden fields from the URL): visible to logic. */
+  extraAnswers?: Answers
+  /** Restore previously typed answers (e.g. a saved draft). */
+  initialValues?: Answers
+  /** Every value change (drafts, partial saves). */
+  onValuesChange?: (values: Answers) => void
+  /** Returns answers saved in this browser, restored after mount (keeps SSR markup stable). */
+  loadDraft?: () => Answers | null
+  /** "Start over" was clicked on a restored draft. */
+  onDiscardDraft?: () => void
   /** Called when a question gets a (non-empty) answer: drives start / progress analytics. */
   onAnswer?: (fieldId: string) => void
   /** Return a thank-you override, or throw ApiError (422 issues are shown on their fields). */
@@ -46,20 +57,59 @@ export function toApiAnswers(definition: FormDefinition, values: Answers, hidden
 }
 
 /** What respondents see. Classic layout, one page at a time, validated per page. */
-export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, onAnswer, onSubmit }: FormRendererProps) {
+export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, extraAnswers, initialValues, onValuesChange, loadDraft, onDiscardDraft, onAnswer, onSubmit }: FormRendererProps) {
+  /** Questions per page, in order (hidden-type fields never render). */
   const pages = useMemo(
     () => definition.pages.map((p) => p.fieldIds.map((id) => definition.fields[id]).filter((f): f is FormField => !!f && f.type !== "hidden")),
     [definition],
   )
   const allFields = useMemo(() => pages.flat(), [pages])
-  const schema = useMemo(() => answersSchema(allFields, { filesOptional: preview }), [allFields, preview])
-  const defaults = useMemo(() => Object.fromEntries(allFields.filter(collectsAnswer).map((f) => [f.id, emptyAnswer(f)])), [allFields])
+  const defaults = useMemo(
+    () => ({ ...Object.fromEntries(allFields.filter(collectsAnswer).map((f) => [f.id, emptyAnswer(f)])), ...initialValues }),
+    // initialValues is read once, on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allFields],
+  )
 
-  const form = useForm<FieldValues>({ resolver: zodResolver(schema), defaultValues: defaults, mode: "onTouched" })
-  const [pageIndex, setPageIndex] = useState(0)
+  /**
+   * Validation follows the logic: only questions the respondent can currently see are
+   * checked, and "required" comes from the field setting or a matching require rule.
+   */
+  const resolver = useCallback<Resolver<FieldValues>>(
+    (values, context, options) => {
+      const state = computeLogic(definition, { ...extraAnswers, ...values })
+      const fields = allFields.filter((f) => state.visible.has(f.id)).map((f) => ({ ...f, required: state.required.has(f.id) }))
+      return zodResolver(answersSchema(fields, { filesOptional: preview }))(values, context, options as never)
+    },
+    [definition, allFields, extraAnswers, preview],
+  )
+
+  const form = useForm<FieldValues>({ resolver, defaultValues: defaults, mode: "onTouched" })
+  const values = useWatch({ control: form.control })
+  const logic = useMemo(() => computeLogic(definition, { ...extraAnswers, ...values }), [definition, extraAnswers, values])
+
+  /** Visited pages (indexes), so Back retraces jumps instead of walking every page. */
+  const [history, setHistory] = useState<number[]>([0])
+  const pageIndex = history.at(-1)!
   const [done, setDone] = useState<ThankYou | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
+
+  const [restored, setRestored] = useState(false)
+  const draftLoader = useRef(loadDraft)
+  useEffect(() => {
+    const draft = draftLoader.current?.()
+    if (draft && Object.keys(draft).length > 0) {
+      form.reset({ ...defaults, ...draft })
+      setRestored(true) // one-time restore after hydration
+    }
+  }, [form, defaults])
+
+  const valuesRef = useRef(onValuesChange)
+  useEffect(() => {
+    valuesRef.current = onValuesChange
+  }, [onValuesChange])
+  useEffect(() => valuesRef.current?.(values as Answers), [values])
 
   const answerRef = useRef(onAnswer)
   useEffect(() => {
@@ -78,17 +128,31 @@ export function FormRenderer({ title, description, definition, preview = false, 
     [form],
   )
 
-  const page = pages[pageIndex] ?? []
-  const isLast = pageIndex >= pages.length - 1
+  const pageId = definition.pages[pageIndex]?.id
+  const onPath = pageId !== undefined && logic.path.includes(pageId)
+  const page = (pages[pageIndex] ?? []).filter((f) => !onPath || logic.visible.has(f.id))
+  const following = nextPageIndex(definition, logic.effective, pageIndex)
+  const isLast = following === "end"
+  const position = onPath ? logic.path.indexOf(pageId!) + 1 : history.length
+  const totalSteps = Math.max(position, logic.path.length)
 
-  const goTo = (index: number) => {
-    setPageIndex(index)
-    top.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+  const scrollTop = () => top.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+  const back = () => {
+    setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h))
+    scrollTop()
   }
 
   const next = async () => {
     const names = page.filter(collectsAnswer).map((f) => f.id)
-    if (await form.trigger(names, { shouldFocus: true })) goTo(pageIndex + 1)
+    if (!(await form.trigger(names, { shouldFocus: true })) || following === "end") return
+    setHistory((h) => [...h, following])
+    scrollTop()
+  }
+
+  /** Jumps to the page that holds a question (server errors), keeping history sensible. */
+  const goTo = (index: number) => {
+    setHistory((h) => (h.includes(index) ? h.slice(0, h.indexOf(index) + 1) : [...h, index]))
+    scrollTop()
   }
 
   /** Server-side validation can still fail (e.g. an option removed since load): show it on the field. */
@@ -109,7 +173,10 @@ export function FormRenderer({ title, description, definition, preview = false, 
     form.handleSubmit(async (answers) => {
       setFormError(null)
       try {
-        const result = await onSubmit?.(answers)
+        // Only what the respondent was actually asked is sent (the server enforces the same).
+      const state = computeLogic(definition, { ...extraAnswers, ...answers })
+      const asked = Object.fromEntries(Object.entries(answers).filter(([id]) => state.visible.has(id)))
+      const result = await onSubmit?.(asked)
         setDone(result ?? thankYou ?? {})
       } catch (error) {
         if (error instanceof ApiError && showServerErrors(error)) return
@@ -129,7 +196,7 @@ export function FormRenderer({ title, description, definition, preview = false, 
             variant="outline"
             onClick={() => {
               form.reset(defaults)
-              setPageIndex(0)
+              setHistory([0])
               setDone(null)
             }}
           >
@@ -147,15 +214,33 @@ export function FormRenderer({ title, description, definition, preview = false, 
       <div ref={top} className="scroll-mt-6 space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="whitespace-pre-line text-muted-foreground">{description}</p>}
-        {pages.length > 1 && (
+        {totalSteps > 1 && (
           <div className="flex items-center gap-3 pt-2">
-            <Progress value={((pageIndex + 1) / pages.length) * 100} className="h-1.5" aria-label="Progress" />
+            <Progress value={(position / totalSteps) * 100} className="h-1.5" aria-label="Progress" />
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {pageIndex + 1} / {pages.length}
+              {position} / {totalSteps}
             </span>
           </div>
         )}
       </div>
+
+      {restored && (
+        <p className="-mt-4 flex flex-wrap items-center gap-x-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
+          We restored the answers you started earlier.
+          <button
+            type="button"
+            className="font-medium text-foreground underline underline-offset-4"
+            onClick={() => {
+              form.reset(defaults)
+              setHistory([0])
+              setRestored(false)
+              onDiscardDraft?.()
+            }}
+          >
+            Start over
+          </button>
+        </p>
+      )}
 
       {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions.</p>}
 
@@ -172,7 +257,7 @@ export function FormRenderer({ title, description, definition, preview = false, 
                   {field.type !== "consent" && (
                     <label id={`${id}-label`} htmlFor={id} className="font-medium">
                       {field.label}
-                      {field.required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+                      {logic.required.has(field.id) && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
                     </label>
                   )}
                   {field.description && <p className="-mt-1 whitespace-pre-line text-sm text-muted-foreground">{field.description}</p>}
@@ -201,9 +286,9 @@ export function FormRenderer({ title, description, definition, preview = false, 
         </Alert>
       )}
 
-      <div className={cn("flex gap-2", pageIndex > 0 ? "justify-between" : "justify-end")}>
-        {pageIndex > 0 && (
-          <Button type="button" variant="outline" onClick={() => goTo(pageIndex - 1)} disabled={submitting}>
+      <div className={cn("flex gap-2", history.length > 1 ? "justify-between" : "justify-end")}>
+        {history.length > 1 && (
+          <Button type="button" variant="outline" onClick={back} disabled={submitting}>
             Back
           </Button>
         )}

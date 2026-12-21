@@ -11,8 +11,11 @@ import {
   HistoryIcon,
   InfoIcon,
   PauseCircleIcon,
+  PaletteIcon,
+  PlugIcon,
   SettingsIcon,
   Share2Icon,
+  WorkflowIcon,
   SparklesIcon,
 } from "lucide-react"
 import Link from "next/link"
@@ -51,7 +54,7 @@ function issuesByField(error: ApiError): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const d of error.details) {
     const [root, id] = d.path.split(".")
-    const key = root === "fields" && id ? id : "form"
+    const key = root === "fields" && id ? id : root === "logic" && id ? `logic:${id}` : "form"
     ;(out[key] ??= []).push(d.message)
   }
   return out
@@ -121,12 +124,14 @@ function PublishButton() {
   )
 }
 
-export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void }) {
+export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLogic, onDesign, onIntegrations }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void; onLogic: () => void; onDesign: () => void; onIntegrations: () => void }) {
   const { form, readOnly } = useBuilderContext()
   const { workspace } = useWorkspace()
   const router = useRouter()
   const def = useBuilder((s) => s.def)
   const formIssues = useBuilder((s) => s.issues.form)
+  const logicIssueCount = useBuilder((s) => Object.keys(s.issues).filter((k) => k.startsWith("logic:")).length)
+  const ruleCount = useBuilder((s) => s.def.logic?.length ?? 0)
   const unpublish = useUnpublishForm()
   const estimate = useMemo(() => formatDuration(estimateSeconds(def)), [def])
   const formsPath = workspacePath(workspace.slug, "/forms")
@@ -216,7 +221,17 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { o
             <CopyIcon />
           </Button>
         </Meta>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={onLogic}>
+            <WorkflowIcon data-icon="inline-start" /> Logic
+            {ruleCount > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{ruleCount}</span>}
+          </Button>
+          <Button variant="outline" onClick={onDesign}>
+            <PaletteIcon data-icon="inline-start" /> Design
+          </Button>
+          <Button variant="outline" onClick={onIntegrations}>
+            <PlugIcon data-icon="inline-start" /> Integrations
+          </Button>
           <Button variant="outline" asChild>
             <a href={`/print/forms/${form.id}`} target="_blank" rel="noreferrer">
               <FileTextIcon data-icon="inline-start" /> PDF Preview
@@ -231,9 +246,14 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare }: { o
         </div>
       </div>
 
-      {formIssues && (
-        <div role="alert" className="border-b bg-destructive/5 px-4 py-2 text-sm text-destructive">
-          {formIssues.join(" · ")}
+      {(formIssues || logicIssueCount > 0) && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive">
+          {formIssues && <span>{formIssues.join(" · ")}</span>}
+          {logicIssueCount > 0 && (
+            <Button variant="link" size="sm" className="h-auto p-0 text-destructive" onClick={onLogic}>
+              {logicIssueCount} logic rule{logicIssueCount === 1 ? " needs" : "s need"} attention
+            </Button>
+          )}
         </div>
       )}
     </>
