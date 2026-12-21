@@ -1,0 +1,6 @@
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
+overrides:
+  # typescript-eslint 8.77.0 was published without its matching plugin; pin until it lands
+  typescript-eslint: 8.76.0

@@ -1,0 +1,22 @@
+"use client"
+
+import type { ReactNode } from "react"
+import { Separator } from "@/components/ui/separator"
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+
+/** Pure frame: reads no URL or session data, so the layout's static shell always contains {children}. */
+export function WorkspaceShell({ sidebar, title, children }: { sidebar: ReactNode; title: ReactNode; children: ReactNode }) {
+  return (
+    <SidebarProvider>
+      {sidebar}
+      <SidebarInset>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+          {title}
+        </header>
+        <div className="flex-1 p-4 md:p-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}
