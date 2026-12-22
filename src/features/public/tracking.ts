@@ -41,11 +41,23 @@ export function deviceId(): string {
   }
 }
 
-type EventType = "view" | "start" | "progress"
+type FormEvent = { type: "view" } | { type: "start" } | { type: "progress"; fieldId: string } | { type: "page"; pageId: string; ms: number }
+
+/** Where this visit came from: the link's utm_source, else the site that linked (or embeds) the form. */
+export function trafficSource(): string | undefined {
+  const tagged = new URLSearchParams(window.location.search).get("utm_source")?.trim()
+  if (tagged) return tagged.slice(0, 200)
+  try {
+    const host = new URL(document.referrer).hostname
+    return host === window.location.hostname ? undefined : host
+  } catch {
+    return undefined // opened directly
+  }
+}
 
 /** Fire-and-forget: analytics must never slow down or break the form. */
-export function sendEvent(slug: string, visitorId: string, type: EventType, fieldId?: string) {
-  void api.POST("/public/forms/{slug}/events", { params: { path: { slug } }, body: { visitorId, type, fieldId } }).catch(() => undefined)
+export function sendEvent(slug: string, visitorId: string, event: FormEvent) {
+  void api.POST("/public/forms/{slug}/events", { params: { path: { slug } }, body: { visitorId, ...event, source: trafficSource() } }).catch(() => undefined)
 }
 
 /**
@@ -58,12 +70,12 @@ export function createProgressTracker(slug: string, visitorId: string, order: st
   return (fieldId: string) => {
     if (!started) {
       started = true
-      sendEvent(slug, visitorId, "start")
+      sendEvent(slug, visitorId, { type: "start" })
     }
     const index = order.indexOf(fieldId)
     if (index > furthest) {
       furthest = index
-      sendEvent(slug, visitorId, "progress", fieldId)
+      sendEvent(slug, visitorId, { type: "progress", fieldId })
     }
   }
 }

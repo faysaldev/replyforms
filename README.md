@@ -27,7 +27,7 @@ src/
 ├─ features/<domain>/       api.ts (TanStack Query hooks) · schemas.ts (zod) · components/
 │  ├─ auth/                 login, register, forgot/reset password, verify email, Google button
 │  ├─ users/                me, profile, password, sessions
-│  ├─ workspaces/           shell, sidebar, switcher, gate, settings (general, members, invites), invite acceptance
+│  ├─ workspaces/           shell, sidebar, switcher, gate, settings (general, members, brand, email, API keys, privacy), invite acceptance
 │  ├─ forms/                forms list, create dialog, actions menu, typed hooks
 │  ├─ builder/              the form builder (see below)
 │  ├─ renderer/             what respondents see (builder preview, /f, /embed), incl. live file uploads
@@ -129,6 +129,20 @@ layout, so the sidebar stays usable when a page crashes.
   share a domain with the app.
 - **Submit stays inactive until React is ready**; an earlier click would reload the page and lose the answers.
 - **Templates**: `/w/<ws>/templates`. **Brand kit**: workspace settings → Brand.
+
+## Connect and analyse (roadmap phase 3)
+
+- **Integrations**: `features/integrations/catalog.ts` lists every service with the boxes its connection needs. A new
+  service is one entry there plus its adapter on the server.
+- **Automations**: `features/automations/`, per form and for the whole workspace. Same conditions as form logic.
+- **Responses**: stage, tags, assignee, notes, saved views and a board. Changes show at once and are put back if the
+  server refuses (`features/responses/review.ts`).
+- **PDFs** of one or many responses now come from the server; `features/pdf/` sets the branded or own-PDF template.
+- **Appointments**: `renderer/controls/appointment.tsx` loads free times through `SlotsContext` (live form or preview).
+  `features/logic/appointment.ts` mirrors the server's `forms.appointment.ts`. The server has the last word on a time.
+- **Google Analytics / Meta Pixel**: by ID only (`features/public/visit-tags.ts`). Nothing loads before the visitor
+  agrees, unless the owner turned the question off.
+- **`/developers`** is written from the server's public `openapi.json` on each visit.
 
 ## ReplyForms homepage and assets
 

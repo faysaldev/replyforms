@@ -7,6 +7,7 @@ import { useI18n } from "@/features/i18n/context"
 import { localizeDefinition, translator } from "@/features/i18n/localize"
 import { isEmptyAnswer } from "@/features/logic/engine"
 import { FormRenderer, SubmitCancelled, toApiAnswers, type ThankYou } from "@/features/renderer/form-renderer"
+import { SlotsContext, type SlotSource } from "@/features/renderer/slots-context"
 import { UploadContext } from "@/features/renderer/upload-context"
 import { api, unwrap } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
@@ -15,8 +16,10 @@ import { valuesFromLink } from "../prefill"
 import { currentResumeToken, forgetResumeToken, takeResumeToken } from "../resume"
 import { attemptIdFor, createProgressTracker, deviceId, endAttempt, sendEvent } from "../tracking"
 import { createUploader } from "../upload"
+import { trackResponse } from "../visit-tags"
 import { EmailCodePanel, SaveForLater } from "./email-panels"
 import { Turnstile } from "./turnstile"
+import { VisitTracking } from "./visit-tracking"
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
@@ -33,8 +36,8 @@ interface PublicFormViewProps {
 
 const answeredOnly = (answers: Record<string, unknown>) => Object.fromEntries(Object.entries(answers).filter(([, v]) => !isEmptyAnswer(v)))
 
-/** Answers that only exist for this visit: files and signatures are never stored unfinished. */
-const NOT_KEPT = new Set<FormField["type"]>(["file_upload", "signature"])
+/** Answers that only exist for this visit: files and signatures are never stored unfinished, and a time isn't kept free. */
+const NOT_KEPT = new Set<FormField["type"]>(["file_upload", "signature", "appointment"])
 
 /** The live form: renderer + uploads + bot protection + saving + submit. Used by /f and /embed. */
 export function PublicFormView({ form, accessToken, language, onLanguage, onStopped, onSubmitted }: PublicFormViewProps) {
@@ -45,6 +48,13 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const t = translator(form.schema, language)
   const path = { params: { path: { slug: form.slug } } }
   const uploader = useMemo(() => createUploader(form.slug, accessToken), [form.slug, accessToken])
+  const slots = useMemo<SlotSource>(
+    () => ({
+      scope: form.slug,
+      load: (field, from, to) => unwrap(api.POST("/public/forms/{slug}/slots", { params: { path: { slug: form.slug } }, body: { fieldId: field.id, from, to, accessToken } })),
+    }),
+    [form.slug, accessToken],
+  )
   const [token, setToken] = useState<string | null>(null)
   const honeypot = useRef<HTMLInputElement>(null)
   const startedAt = useRef(0)
@@ -57,13 +67,18 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   useEffect(() => {
     startedAt.current = Date.now()
     visitorId.current = attemptIdFor(form.slug)
-    sendEvent(form.slug, visitorId.current, "view")
+    sendEvent(form.slug, visitorId.current, { type: "view" })
     const track = createProgressTracker(form.slug, visitorId.current, order)
     setOnAnswer(() => track)
   }, [form.slug, order])
 
+  const onPage = useCallback((pageId: string, ms: number) => sendEvent(form.slug, visitorId.current, { type: "page", pageId, ms }), [form.slug])
+
   const draftKey = `ff:draft:${form.slug}:v${form.version}`
-  const storable = useCallback((values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !NOT_KEPT.has(form.schema.fields[id]?.type ?? "hidden"))), [form.schema])
+  const storable = useCallback(
+    (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !NOT_KEPT.has(form.schema.fields[id]?.type ?? "hidden"))),
+    [form.schema],
+  )
   const latest = useRef<Record<string, unknown>>({})
   const [draftSaved, setDraftSaved] = useState(false)
   const timers = useRef<{ draft?: ReturnType<typeof setTimeout>; partial?: ReturnType<typeof setTimeout> }>({})
@@ -97,7 +112,10 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
         const answers = answeredOnly(toApiAnswers(form.schema, storable(values), hidden))
         if (Object.keys(answers).length === 0) return
         void api
-          .POST("/public/forms/{slug}/partial", { params: { path: { slug: form.slug } }, body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined, accessToken } })
+          .POST("/public/forms/{slug}/partial", {
+            params: { path: { slug: form.slug } },
+            body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined, accessToken },
+          })
           .catch(() => undefined)
       }, 4000)
     },
@@ -196,7 +214,8 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const submit = async (answers: Record<string, unknown>): Promise<ThankYou> => {
     const receipt = await send(answers).catch((error: unknown) => {
       if (!(error instanceof ApiError)) throw error
-      const reason = error.status === 410 ? "closed" : error.status === 401 ? "locked" : error.status === 409 && error.details.some((d) => d.path === "respondent") ? "already" : null
+      const reason =
+        error.status === 410 ? "closed" : error.status === 401 ? "locked" : error.status === 409 && error.details.some((d) => d.path === "respondent") ? "already" : null
       if (reason) {
         onStopped(reason)
         throw new SubmitCancelled()
@@ -211,7 +230,9 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
     endAttempt(form.slug)
     forgetResumeToken(form.slug)
     onSubmitted?.()
+    const counted = trackResponse(form.title)
     if (receipt.redirectUrl) {
+      if (counted) await new Promise((done) => setTimeout(done, 400)) // leaving at once would cut the visit counters off
       // In an embed, take the whole page to the destination, not just the iframe.
       try {
         window.top!.location.href = receipt.redirectUrl
@@ -223,55 +244,59 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   }
 
   return (
-    <UploadContext.Provider value={uploader}>
-      {linkExpired && (
-        <p role="status" className="mb-6 rounded-lg bg-muted px-3 py-2 text-sm">
-          {m.linkExpired}
-        </p>
-      )}
-      <FormRenderer
-        title={t("form.title", form.title)}
-        description={form.description ? t("form.description", form.description) : null}
-        definition={localized}
-        layout={form.theme.layout}
-        submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : null}
-        onAnswer={onAnswer}
-        extraAnswers={hidden}
-        initialValues={prefilled}
-        loadDraft={loadDraft}
-        draftSaved={draftSaved}
-        onDiscardDraft={clearDraft}
-        onValuesChange={onValuesChange}
-        onSubmit={submit}
-        hideActions={codeStep !== null}
-        afterActions={form.settings.allowResume && <SaveForLater suggestedEmail={typedEmail} onSave={saveForLater} />}
-        beforeSubmit={
-          <>
-            {/* Honeypot: invisible to people and screen readers; bots fill every input. */}
-            <div aria-hidden className="sr-only">
-              <label>
-                Website
-                <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
-              </label>
-            </div>
-            {challenge && <Turnstile siteKey={TURNSTILE_SITE_KEY!} onToken={setToken} />}
-            {form.requiresChallenge && !TURNSTILE_SITE_KEY && (
-              <p className="text-sm text-destructive">Verification is not configured for this site (NEXT_PUBLIC_TURNSTILE_SITE_KEY).</p>
-            )}
-            {codeStep && (
-              <EmailCodePanel
-                email={codeStep.email}
-                onCancel={() => codeStep.done(null)}
-                onResend={() => sendCode(codeStep.email)}
-                onConfirm={async (code) => {
-                  const { emailToken } = await unwrap(api.POST("/public/forms/{slug}/verify-email/confirm", { ...path, body: { email: codeStep.email, code } }))
-                  codeStep.done(emailToken)
-                }}
-              />
-            )}
-          </>
-        }
-      />
-    </UploadContext.Provider>
+    <SlotsContext value={slots}>
+      <UploadContext.Provider value={uploader}>
+        {linkExpired && (
+          <p role="status" className="mb-6 rounded-lg bg-muted px-3 py-2 text-sm">
+            {m.linkExpired}
+          </p>
+        )}
+        <FormRenderer
+          title={t("form.title", form.title)}
+          description={form.description ? t("form.description", form.description) : null}
+          definition={localized}
+          layout={form.theme.layout}
+          submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : null}
+          onAnswer={onAnswer}
+          onPage={onPage}
+          extraAnswers={hidden}
+          initialValues={prefilled}
+          loadDraft={loadDraft}
+          draftSaved={draftSaved}
+          onDiscardDraft={clearDraft}
+          onValuesChange={onValuesChange}
+          onSubmit={submit}
+          hideActions={codeStep !== null}
+          afterActions={form.settings.allowResume && <SaveForLater suggestedEmail={typedEmail} onSave={saveForLater} />}
+          beforeSubmit={
+            <>
+              {/* Honeypot: invisible to people and screen readers; bots fill every input. */}
+              <div aria-hidden className="sr-only">
+                <label>
+                  Website
+                  <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
+                </label>
+              </div>
+              {challenge && <Turnstile siteKey={TURNSTILE_SITE_KEY!} onToken={setToken} />}
+              {form.requiresChallenge && !TURNSTILE_SITE_KEY && (
+                <p className="text-sm text-destructive">Verification is not configured for this site (NEXT_PUBLIC_TURNSTILE_SITE_KEY).</p>
+              )}
+              {codeStep && (
+                <EmailCodePanel
+                  email={codeStep.email}
+                  onCancel={() => codeStep.done(null)}
+                  onResend={() => sendCode(codeStep.email)}
+                  onConfirm={async (code) => {
+                    const { emailToken } = await unwrap(api.POST("/public/forms/{slug}/verify-email/confirm", { ...path, body: { email: codeStep.email, code } }))
+                    codeStep.done(emailToken)
+                  }}
+                />
+              )}
+            </>
+          }
+        />
+        <VisitTracking slug={form.slug} tracking={form.settings.tracking} />
+      </UploadContext.Provider>
+    </SlotsContext>
   )
 }

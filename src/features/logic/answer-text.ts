@@ -1,4 +1,5 @@
 import type { FormField } from "@/features/forms/types"
+import { appointmentText } from "./appointment"
 
 /** Copy of replyforms-server forms.answerText.ts. What answerText needs to know about a question (a field, or a responses column). */
 export type AnswerSource = Pick<FormField, "type"> & {
@@ -43,6 +44,8 @@ export function answerText(source: AnswerSource, value: unknown, separator = "; 
         const total = lines.reduce((sum, l) => sum + l.n * l.price, 0)
         return [...lines.map((l) => `${l.n} × ${label(l.id)}`), `Total ${money(total, source.currency ?? undefined)}`].join(separator)
       }
+      case "appointment":
+        return appointmentText(value)
       case "signature": {
         const when = typeof value.signedAt === "string" ? `, ${value.signedAt.replace("T", " ").slice(0, 16)} UTC` : ""
         return value.kind === "typed" ? `${String(value.name)} (typed${when})` : `Signed (drawn${when})`

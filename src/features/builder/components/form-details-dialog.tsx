@@ -22,6 +22,7 @@ import { useBuilder } from "../store"
 import { useReportDirty, type TabId, type TabProps } from "./settings-tab"
 import { EmailQuestionSelect, SettingSwitch } from "./setting-switch"
 import { AccessTab } from "./form-access-tab"
+import { DataTab } from "./form-data-tab"
 import { SharingTab } from "./form-sharing-tab"
 import { TokenTextarea, textTokens } from "./token-input"
 import { TokenPicker } from "./token-picker"
@@ -359,8 +360,9 @@ const TABS: { id: TabId; label: string; Panel: (props: TabProps) => ReactNode }[
   { id: "emails", label: "Emails", Panel: EmailsTab },
   { id: "access", label: "Access", Panel: AccessTab },
   { id: "sharing", label: "Sharing", Panel: SharingTab },
+  { id: "data", label: "Tracking & data", Panel: DataTab },
 ]
-const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false, access: false, sharing: false }
+const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false, access: false, sharing: false, data: false }
 
 /** ⚙ Form settings: details, what happens on submit, and the confirmation email. */
 export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -377,10 +379,10 @@ export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpe
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Form settings</DialogTitle>
-            <DialogDescription>Details, the thank-you screen, emails, who can respond and how the link looks.</DialogDescription>
+            <DialogDescription>Details, the thank-you screen, emails, who can respond, how the link looks, and tracking.</DialogDescription>
           </DialogHeader>
-          <Tabs defaultValue="details">
-            <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden">
+          <Tabs className="min-w-0" defaultValue="details">
+            <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>
                   {t.label}

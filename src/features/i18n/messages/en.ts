@@ -95,6 +95,23 @@ const en = {
   correctAnswer: "Correct answer",
   noAnswer: "No answer",
   language: "Language",
+  consentTitle: "Cookies",
+  consentText: "The owner of this form would like to count visits with cookies. Is that okay?",
+  allow: "Allow",
+  decline: "Decline",
+  slotTaken: "This time was just taken. Please choose another one.",
+  bookDay: "Choose a day",
+  bookTime: "Choose a time",
+  noTimes: "No free times in this period.",
+  loadingTimes: "Loading free times…",
+  earlierDays: "Earlier",
+  laterDays: "Later",
+  timesIn: "Times are shown in your time zone ({zone}).",
+  chosenTime: "Your choice: {when}",
+  slotsFailed: "The free times couldn't be loaded.",
+  tryAgain: "Try again",
+  appointmentBooked: "Your appointment is booked.",
+  minutes: "{n} minutes",
 }
 
 export type Messages = Record<keyof typeof en, string>

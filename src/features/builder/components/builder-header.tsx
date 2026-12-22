@@ -163,25 +163,25 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
             <ArrowLeftIcon />
           </Link>
         </Button>
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-          <Link href={formsPath} className="hidden text-muted-foreground hover:text-foreground sm:inline">
+        <nav aria-label="Breadcrumb" className="flex min-w-16 items-center gap-1.5 text-sm">
+          <Link href={formsPath} className="hidden whitespace-nowrap text-muted-foreground hover:text-foreground 2xl:inline">
             Form Builder
           </Link>
-          <ChevronRightIcon className="hidden size-4 text-muted-foreground sm:block" />
+          <ChevronRightIcon className="hidden size-4 shrink-0 text-muted-foreground 2xl:block" />
           <span className="truncate font-medium" aria-current="page">
             {form.title}
           </span>
         </nav>
-        <StatusBadge status={form.status} className="ml-1 hidden sm:inline-flex" />
+        <StatusBadge status={form.status} className="ml-1 hidden shrink-0 sm:inline-flex" />
         {pending && (
           <Badge variant="outline" className="hidden border-amber-500/40 text-amber-700 xl:inline-flex dark:text-amber-300" title="People still see the last published version">
             Unpublished changes
           </Badge>
         )}
-        <div className="mx-auto hidden md:block">
+        <div className="mx-auto hidden shrink-0 xl:block">
           <FormTabs workspaceSlug={workspace.slug} formId={form.id} />
         </div>
-        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+        <div className="ml-auto flex items-center gap-1.5 xl:ml-0">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Version history" onClick={onVersions}>
@@ -220,8 +220,8 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
         </div>
       </header>
 
-      {/* Phones: the header has no room for the sections, so they get their own row. */}
-      <div className="flex shrink-0 justify-center border-b py-2 md:hidden">
+      {/* Smaller windows: the header has no room for the sections, so they get their own row. */}
+      <div className="flex shrink-0 justify-center border-b py-2 xl:hidden">
         <FormTabs workspaceSlug={workspace.slug} formId={form.id} />
       </div>
 

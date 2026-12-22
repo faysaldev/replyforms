@@ -111,7 +111,7 @@ function ReadySidebar() {
               <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.label}>
-                    {item.unread && unread > 0 && <SidebarMenuBadge>{unread > 99 ? "99+" : unread}</SidebarMenuBadge>}
+                    {item.unread && unread > 0 && <SidebarMenuBadge className="top-1/2! -translate-y-1/2">{unread > 99 ? "99+" : unread}</SidebarMenuBadge>}
                     {item.href !== undefined ? (
                       <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
                         <Link href={workspacePath(workspace.slug, item.href) + (item.tab ? `?tab=${item.tab}` : "")}>

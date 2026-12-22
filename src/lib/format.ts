@@ -21,3 +21,6 @@ export function formatRelative(iso: string) {
   }
   return relFmt.format(Math.round(seconds / 60), "minute")
 }
+
+const dateTimeFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
+export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso))

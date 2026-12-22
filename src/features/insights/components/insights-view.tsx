@@ -11,6 +11,7 @@ import { FormPageHeader } from "@/features/forms/components/form-page-header"
 import { formatDuration } from "@/features/responses/format"
 import { errorMessage } from "@/lib/api/errors"
 import { useFunnel, useOverview, useQuestions, type Range } from "../api"
+import { AudienceCards } from "./audience-cards"
 import { QuestionCard } from "./question-card"
 
 const RANGES: { value: Range; label: string }[] = [
@@ -77,9 +78,17 @@ export function InsightsView() {
         {t ? (
           <>
             <Kpi label="Views" value={t.views.toLocaleString()} hint="Times the form was opened. Refreshing doesn't count again." />
-            <Kpi label="Starts" value={t.starts.toLocaleString()} hint={t.startRate === null ? "Answered at least one question" : `${percent(t.startRate)} of views answered a question`} />
+            <Kpi
+              label="Starts"
+              value={t.starts.toLocaleString()}
+              hint={t.startRate === null ? "Answered at least one question" : `${percent(t.startRate)} of views answered a question`}
+            />
             <Kpi label="Responses" value={t.completions.toLocaleString()} hint="Complete responses, without spam" />
-            <Kpi label="Completion rate" value={percent(t.completionRate)} hint={t.starts === 0 ? "No one has started yet" : `${t.finished.toLocaleString()} of ${t.starts.toLocaleString()} starts were submitted`} />
+            <Kpi
+              label="Completion rate"
+              value={percent(t.completionRate)}
+              hint={t.starts === 0 ? "No one has started yet" : `${t.finished.toLocaleString()} of ${t.starts.toLocaleString()} starts were submitted`}
+            />
             <Kpi label="Time to complete" value={formatDuration(t.medianDurationMs)} hint={`median · avg ${formatDuration(t.avgDurationMs)}`} />
           </>
         ) : (
@@ -153,6 +162,8 @@ export function InsightsView() {
           </CardContent>
         </Card>
       </div>
+
+      <AudienceCards formId={formId} range={range} />
 
       <section aria-labelledby="per-question" className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between">

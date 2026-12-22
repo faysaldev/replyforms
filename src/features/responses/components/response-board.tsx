@@ -35,7 +35,12 @@ export function cardText(columns: ResponseColumn[], s: Submission) {
   return { title: title?.text ?? "Response without answers", lines: answered.filter((a) => a !== title).slice(0, LINES) }
 }
 
-function Card({ submission: s, columns, dragging }: { submission: Submission; columns: ResponseColumn[]; dragging?: boolean }) {
+interface CardData {
+  submission: Submission
+  columns: ResponseColumn[]
+}
+
+function Card({ submission: s, columns, dragging }: CardData & { dragging?: boolean }) {
   const { title, lines } = cardText(columns, s)
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-lg border bg-background p-3 text-left text-sm shadow-xs", dragging && "rotate-1 shadow-lg")}>
@@ -70,7 +75,7 @@ function Card({ submission: s, columns, dragging }: { submission: Submission; co
 }
 
 function DraggableCard({ submission, columns, disabled, onOpen }: { submission: Submission; columns: ResponseColumn[]; disabled: boolean; onOpen: () => void }) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: submission.id, data: submission, disabled })
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: submission.id, data: { submission, columns } satisfies CardData, disabled })
   return (
     <button
       ref={setNodeRef}
@@ -127,19 +132,14 @@ function Column({ formId, filters, stage, disabled, onOpen }: { formId: string; 
 /** Responses by stage. Cards are dragged between columns; from the keyboard, open one and pick its stage. */
 export function ResponseBoard({ formId, filters, editable, onOpen }: { formId: string; filters: ResponseFilters; editable: boolean; onOpen: (id: string) => void }) {
   const review = useReview(formId)
-  const [active, setActive] = useState<Submission | null>(null)
+  const [active, setActive] = useState<CardData | null>(null)
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }))
   const base = useMemo(() => ({ ...filters, stage: undefined }), [filters])
-  const columns =
-    useSubmissions(
-      formId,
-      useMemo(() => ({ ...base, stage: active?.stage ?? "new" }), [base, active]),
-    ).data?.pages[0]?.columns ?? []
 
-  const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current as Submission)
+  const onDragStart = (e: DragStartEvent) => setActive(e.active.data.current as CardData)
   const onDragEnd = ({ active: card, over }: DragEndEvent) => {
     setActive(null)
-    const s = card.data.current as Submission
+    const { submission: s } = card.data.current as CardData
     if (over && over.id !== s.stage) review.mutate({ id: s.id, change: { stage: over.id as Stage } }, { onError: (e) => toast.error(errorMessage(e)) })
   }
 
@@ -150,7 +150,7 @@ export function ResponseBoard({ formId, filters, editable, onOpen }: { formId: s
           <Column key={s.id} formId={formId} filters={base} stage={s.id} disabled={!editable} onOpen={onOpen} />
         ))}
       </div>
-      <DragOverlay dropAnimation={null}>{active && <Card submission={active} columns={columns} dragging />}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{active && <Card {...active} dragging />}</DragOverlay>
     </DndContext>
   )
 }

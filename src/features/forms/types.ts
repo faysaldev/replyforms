@@ -19,6 +19,7 @@ export type LogicOp = LogicCondition["op"]
 export type FormVariable = S["FormVariable"]
 export type Calculation = S["Calculation"]
 export type FormEnding = S["FormEnding"]
+export type AppointmentConfig = S["AppointmentConfig"]
 export type FormSettings = S["FormSettings"]
 export type FormTheme = S["FormTheme"]
 export type BrandKit = S["BrandKit"]
@@ -41,5 +42,6 @@ export const DEFAULT_SETTINGS: FormSettings = {
   access: { onePerPerson: false },
   verifyEmail: { enabled: false },
   allowResume: false,
+  tracking: { askConsent: true },
   share: { imageFileId: null, noIndex: false },
 }

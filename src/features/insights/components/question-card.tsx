@@ -50,7 +50,10 @@ function Body({ q }: { q: QuestionSummary }) {
     case "choice":
       return (
         <BarList
-          items={q.options.slice().sort((a, b) => b.count - a.count).map((o) => ({ key: o.id, label: o.label, count: o.count }))}
+          items={q.options
+            .slice()
+            .sort((a, b) => b.count - a.count)
+            .map((o) => ({ key: o.id, label: o.label, count: o.count }))}
           total={q.multiple ? q.answered : q.options.reduce((a, o) => a + o.count, 0)}
         />
       )

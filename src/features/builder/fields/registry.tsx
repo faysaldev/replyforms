@@ -3,6 +3,7 @@ import {
   ArrowDownWideNarrowIcon,
   AtSignIcon,
   BanknoteIcon,
+  CalendarClockIcon,
   CalendarIcon,
   CircleDotIcon,
   ClockIcon,
@@ -30,6 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { FieldType, FormDefinition, FormField, LeadMapping } from "@/features/forms/types"
+import { newAppointment } from "@/features/logic/appointment"
 import { plainLabel } from "@/features/logic/piping"
 import { newId } from "../lib/ids"
 
@@ -72,6 +74,7 @@ export const FIELD_REGISTRY: Record<FieldType, FieldMeta> = {
   ranking: { type: "ranking", label: "Ranking", icon: ArrowDownWideNarrowIcon, group: "Rating & scale", input: true, seconds: 15, create: () => ({ label: "", options: options("Option 1", "Option 2", "Option 3") }) },
   date: { type: "date", label: "Date", icon: CalendarIcon, group: "Date & time", input: true, seconds: 8, create: () => ({ label: "" }) },
   time: { type: "time", label: "Time", icon: ClockIcon, group: "Date & time", input: true, seconds: 6, create: () => ({ label: "" }) },
+  appointment: { type: "appointment", label: "Appointment", icon: CalendarClockIcon, group: "Date & time", input: true, seconds: 20, create: () => ({ label: "Choose a time", required: true, appointment: newAppointment() }) },
   file_upload: { type: "file_upload", label: "File Upload", icon: UploadIcon, group: "Uploads, money & signing", input: true, seconds: 30, create: () => ({ label: "", validation: { maxFileMB: 10, maxFiles: 1 } }) },
   currency: { type: "currency", label: "Currency", icon: BanknoteIcon, group: "Uploads, money & signing", input: true, seconds: 8, create: () => ({ label: "", currency: "USD" }) },
   product_list: { type: "product_list", label: "Product List", icon: ShoppingCartIcon, group: "Uploads, money & signing", input: true, seconds: 15, create: () => ({ label: "", currency: "USD", options: options("Product 1", "Product 2").map((o) => ({ ...o, value: 10 })) }) },

@@ -11,11 +11,13 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { FieldValidation, FormField, LeadMapping } from "@/features/forms/types"
+import { newAppointment } from "@/features/logic/appointment"
 import { pipingIssue } from "@/features/logic/piping"
 import { useBuilderContext } from "../context"
 import { CHOICE_TYPES, CURRENCIES, FIELD_REGISTRY, GRADABLE_TYPES, LEAD_MAPPABLE, PLACEHOLDER_TYPES, PREFILLABLE_TYPES, TEXT_TYPES } from "../fields/registry"
 import { duplicateField, orderedFields, removeField, updateField } from "../lib/definition"
 import { useBuilder, useBuilderStoreApi } from "../store"
+import { AppointmentSettings } from "./appointment-settings"
 import { OptionsEditor } from "./options-editor"
 import { TokenTextarea, textTokens } from "./token-input"
 
@@ -337,6 +339,8 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
         )}
 
         {def.quiz.enabled && GRADABLE_TYPES.has(field.type) && <QuizSettings key={field.id} field={field} disabled={readOnly} onChange={(quiz, key) => set({ quiz }, `quiz.${key}`)} />}
+
+        {field.type === "appointment" && <AppointmentSettings key={field.id} value={field.appointment ?? newAppointment()} disabled={readOnly} onChange={(appointment, key) => set({ appointment }, `appointment.${key}`)} />}
 
         {field.type === "file_upload" && (
           <>

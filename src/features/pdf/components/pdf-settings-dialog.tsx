@@ -1,7 +1,7 @@
 "use client"
 
 import { FileTextIcon, UploadIcon } from "lucide-react"
-import { useId, useRef, useState, type ReactNode } from "react"
+import { useId, useRef, useState } from "react"
 import { toast } from "sonner"
 import { SubmitButton } from "@/components/app/submit-button"
 import { useUnsavedGuard } from "@/components/app/unsaved-guard"

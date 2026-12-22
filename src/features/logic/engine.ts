@@ -37,6 +37,7 @@ export const OPS_BY_TYPE: Record<string, readonly LogicOp[]> = {
   matrix: ["is_not_empty", "is_empty"],
   address: ["is_not_empty", "is_empty"],
   signature: ["is_not_empty", "is_empty"],
+  appointment: ["is_not_empty", "is_empty"],
   /** Calculation variables and the quiz score. */
   variable: ["equals", "not_equals", "gt", "gte", "lt", "lte"],
 }
@@ -47,6 +48,7 @@ const LISTS = new Set(["multi_choice", "multi_select", "picture_choice", "produc
 export function opLabel(op: LogicOp, type: string): string {
   if (type === "consent") return op === "is_not_empty" ? "is checked" : "is not checked"
   if (type === "signature") return op === "is_not_empty" ? "is signed" : "is not signed"
+  if (type === "appointment") return op === "is_not_empty" ? "is booked" : "is not booked"
   if (type === "file_upload") return op === "is_not_empty" ? "has a file" : "has no file"
   const choice = type === "single_choice" || type === "dropdown"
   const dated = type === "date" || type === "time"

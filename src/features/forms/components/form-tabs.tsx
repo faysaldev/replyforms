@@ -11,9 +11,10 @@ const TABS = [
   { label: "Build", path: "edit" },
   { label: "Responses", path: "responses" },
   { label: "Insights", path: "insights" },
+  { label: "Automations", path: "automations" },
 ] as const
 
-/** Build / Responses / Insights for one form (links, so each tab is a shareable URL). */
+/** Build / Responses / Insights / Automations for one form (links, so each tab is a shareable URL). */
 export function FormTabs({ workspaceSlug, formId }: { workspaceSlug: string; formId: string }) {
   const pathname = usePathname()
   const counts = useSubmissionCounts(formId).data

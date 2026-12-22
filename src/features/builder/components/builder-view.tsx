@@ -46,7 +46,7 @@ import { PageNavigator } from "./page-navigator"
 import { PreviewDialog } from "./preview-dialog"
 import { SaveStatusBar } from "./save-status-bar"
 import { DesignDialog } from "./design-dialog"
-import { IntegrationsDialog } from "./integrations-dialog"
+import { IntegrationsDialog } from "@/features/integrations/components/integrations-dialog"
 import { LanguagesDialog } from "./languages-dialog"
 import { LogicDialog } from "./logic-dialog"
 import { ShareDialog } from "./share-dialog"
@@ -280,9 +280,14 @@ function BuilderWorkspace({ formId }: { formId: string }) {
       <LogicDialog open={dialog === "logic"} onOpenChange={(o) => setDialog(o ? "logic" : null)} />
       <LanguagesDialog open={dialog === "languages"} onOpenChange={(o) => setDialog(o ? "languages" : null)} />
       <DesignDialog open={dialog === "design"} onOpenChange={(o) => setDialog(o ? "design" : null)} />
-      <IntegrationsDialog open={dialog === "integrations"} onOpenChange={(o) => setDialog(o ? "integrations" : null)} />
+      <FormIntegrations formId={formId} readOnly={readOnly} open={dialog === "integrations"} onOpenChange={(o) => setDialog(o ? "integrations" : null)} />
     </BuilderContext.Provider>
   )
+}
+
+/** Reads the form here, so typing in the builder doesn't render the whole page again. */
+function FormIntegrations(props: Omit<React.ComponentProps<typeof IntegrationsDialog>, "def">) {
+  return <IntegrationsDialog def={useBuilder((s) => s.def)} {...props} />
 }
 
 function DragPreview({ drag }: { drag: DragData }) {

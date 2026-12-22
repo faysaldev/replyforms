@@ -23,7 +23,7 @@ const form = {
   title: "My form",
   type: "Other",
   description: "",
-  settings: { notifyOnSubmit: true, savePartials: false, autoresponder: { enabled: false, subject: "Thanks", message: "Hi", includeAnswers: false }, access: { onePerPerson: false }, verifyEmail: { enabled: false }, allowResume: false, share: { imageFileId: null, noIndex: false } },
+  settings: { notifyOnSubmit: true, savePartials: false, autoresponder: { enabled: false, subject: "Thanks", message: "Hi", includeAnswers: false }, access: { onePerPerson: false }, verifyEmail: { enabled: false }, allowResume: false, tracking: { askConsent: true }, share: { imageFileId: null, noIndex: false } },
   hasPassword: false,
   schema: emptyDefinition("p1"),
 } as unknown as Form

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight, ArrowUp, Check, FileSpreadsheet, Mail, Plus, Webhook } from "lucide-react"
+import { ArrowRight, ArrowUp, Check, FileSpreadsheet, MessagesSquare, Plus, Users, Webhook } from "lucide-react"
 import { Logo, LogoMark } from "@/components/app/logo"
 import { Hero } from "@/features/landing/demo"
 import { Navigation } from "@/features/landing/navigation"
@@ -37,7 +37,7 @@ const faqs = [
   ],
   [
     "How do I get my responses out?",
-    "Download a CSV from Responses, print an individual reply as a PDF, or connect Google Sheets to add a row for each new submission.",
+    "Download a CSV from Responses, print an individual reply as a PDF, or connect a tool like Google Sheets, Notion or Slack to send each new submission there.",
   ],
 ]
 const comparison = [
@@ -121,18 +121,25 @@ export default function Home() {
           <div className="rf-row">
             <article>
               <FileSpreadsheet />
-              <h3>Google Sheets</h3>
-              <p>Connect a spreadsheet once. Each new response lands in its own row, ready to sort and share.</p>
+              <h3>Tables and calendars</h3>
+              <p>Add each response to Google Sheets, Notion or Airtable, and appointments to Google Calendar.</p>
             </article>
             <article>
-              <Mail />
-              <h3>Email</h3>
-              <p>Get notified when someone replies and send them a confirmation with a copy of their answers.</p>
+              <MessagesSquare />
+              <h3>Your team</h3>
+              <p>Post new responses in Slack or Discord, or let automations tag them and assign them to the right person.</p>
+            </article>
+            <article>
+              <Users />
+              <h3>Your contacts</h3>
+              <p>Send people to Mailchimp, HubSpot or Salesforce as they reply, without copying anything over.</p>
             </article>
             <article>
               <Webhook />
-              <h3>Webhooks</h3>
-              <p>Send a signed event to your own app when a form is submitted, so your team can follow up.</p>
+              <h3>Anything else</h3>
+              <p>
+                Start a workflow in Zapier, Make or n8n, or build your own with webhooks and the <Link href="/developers">API</Link>.
+              </p>
             </article>
           </div>
         </section>
@@ -173,6 +180,7 @@ export default function Home() {
             </a>
           ))}
           <a href="#integrations">Integrations</a>
+          <Link href="/developers">API</Link>
         </nav>
         <a href="#top">
           Back to top <ArrowUp size={16} />

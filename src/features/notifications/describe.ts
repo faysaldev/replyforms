@@ -15,7 +15,8 @@ export function describeNotification({ type, count, data, workspace }: Notificat
       return { title: count === 1 ? `New response to ${form}` : `${count.toLocaleString("en")} new responses to ${form}`, detail: data.excerpt ?? null, href: response }
     case "assigned":
       return {
-        title: count === 1 ? `${by} assigned you a response to ${form}` : `${by} assigned you ${count.toLocaleString("en")} responses to ${form}`,
+        // Without a name, an automation did it.
+        title: `${data.byName ? `${data.byName} assigned you` : "You were assigned"} ${count === 1 ? "a response" : `${count.toLocaleString("en")} responses`} to ${form}`,
         detail: null,
         href: base && (count === 1 ? response : `${base}/responses?assignee=me`),
       }

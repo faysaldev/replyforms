@@ -1,12 +1,14 @@
 "use client"
 
 import { MonitorIcon, SmartphoneIcon } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FormPreview } from "@/features/renderer/form-preview"
+import { SlotsContext, type SlotSource } from "@/features/renderer/slots-context"
 import { effectiveTheme } from "@/features/themes/theme"
 import { useWorkspace } from "@/features/workspaces/context"
+import { api, unwrap } from "@/lib/api/client"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { useBuilder } from "../store"
@@ -17,6 +19,14 @@ export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const { workspace } = useWorkspace()
   const def = useBuilder((s) => s.def)
   const changeId = useBuilder((s) => s.changeId)
+  const slots = useMemo<SlotSource>(
+    () => ({
+      scope: `preview:${form.id}`,
+      load: (field, from, to) =>
+        unwrap(api.POST("/forms/{formId}/appointment-slots", { params: { path: { formId: form.id } }, body: { fieldId: field.id, config: field.appointment!, from, to } })),
+    }),
+    [form.id],
+  )
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop")
 
   return (
@@ -38,7 +48,9 @@ export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className={cn("mx-auto transition-[max-width]", device === "desktop" ? "max-w-none" : "max-w-[420px]")}>
             {/* Remount on edits so the preview never shows stale answers for changed fields. */}
-            <FormPreview key={changeId} form={form} definition={def} theme={effectiveTheme(form.theme, workspace.brandKit)} className="min-h-full" />
+            <SlotsContext value={slots}>
+              <FormPreview key={changeId} form={form} definition={def} theme={effectiveTheme(form.theme, workspace.brandKit)} className="min-h-full" />
+            </SlotsContext>
           </div>
         </div>
       </DialogContent>

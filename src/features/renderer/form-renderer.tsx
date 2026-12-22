@@ -18,6 +18,7 @@ import { scrollBehavior } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
 import { answerLookup, pipeField } from "./lookup"
+import { usePageTimer } from "./page-timer"
 import { progressPercent } from "./progress"
 import { QuizSummary, type QuizReceipt } from "./quiz-summary"
 import { questionSteps, stepIndex, stepKey, type Place } from "./steps"
@@ -65,6 +66,8 @@ interface FormRendererProps {
   onDiscardDraft?: () => void
   /** Called when a question gets a (non-empty) answer: drives start / progress analytics. */
   onAnswer?: (fieldId: string) => void
+  /** A page was left for another one or by submitting, after this long on screen. */
+  onPage?: (pageId: string, ms: number) => void
   /** Return a thank-you override, or throw ApiError (422 issues are shown on their fields). */
   onSubmit?: (answers: Answers) => Promise<ThankYou | void> | ThankYou | void
 }
@@ -79,7 +82,7 @@ export function toApiAnswers(definition: FormDefinition, values: Answers, hidden
 }
 
 /** Made of several inputs: leaving one of them isn't finishing the question, so these wait for Next. */
-const CHECKED_ON_NEXT = new Set<FormField["type"]>(["multi_choice", "multi_select", "picture_choice", "file_upload", "ranking", "matrix", "product_list", "signature"])
+const CHECKED_ON_NEXT = new Set<FormField["type"]>(["multi_choice", "multi_select", "picture_choice", "file_upload", "ranking", "matrix", "product_list", "signature", "appointment"])
 /** One click answers these completely, so the one-question layout moves on by itself. */
 const ONE_CLICK = new Set<FormField["type"]>(["single_choice", "rating", "scale", "nps"])
 const FOCUSABLE = "input:not([tabindex='-1']), textarea, [role=combobox], [role=radio], button"
@@ -107,6 +110,7 @@ export function FormRenderer({
   draftSaved = false,
   onDiscardDraft,
   onAnswer,
+  onPage,
   onSubmit,
 }: FormRendererProps) {
   const { m } = useI18n()
@@ -253,6 +257,8 @@ export function FormRenderer({
     if (focused && direction) stepBox.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
   }, [focused, direction, placeKey])
 
+  usePageTimer(done ? null : (definition.pages[pageIndex]?.id ?? null), onPage)
+
   /** Only after a click or tap: with the keyboard, arrowing through options passes over the ones in between. */
   const byPointer = useRef(false)
   const nextRef = useRef(next)
@@ -281,7 +287,9 @@ export function FormRenderer({
     const issues = error.fieldIssues.filter((i) => i.path.startsWith("answers."))
     if (issues.length === 0) return false
     const ids = issues.map((i) => i.path.split(".")[1]!)
-    issues.forEach((issue, i) => form.setError(ids[i]!, { type: "server", message: issue.message }))
+    // Someone else was faster: the one refusal people meet in practice, so it is said in their language.
+    const text = (id: string, message: string) => (definition.fields[id]?.type === "appointment" ? m.slotTaken : message)
+    issues.forEach((issue, i) => form.setError(ids[i]!, { type: "server", message: text(ids[i]!, issue.message) }))
     const first = allFields.find((f) => ids.includes(f.id))
     if (!first) return false
     goTo(

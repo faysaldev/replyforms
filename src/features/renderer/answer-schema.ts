@@ -38,7 +38,7 @@ function lengthFormat(field: FormField, m: Messages) {
 
 /** zod schema for one answer, mirroring the builder's validation settings. Null = no answer collected. */
 export interface SchemaOptions {
-  /** Preview mode: file questions can't be answered, so never block on them. */
+  /** Preview mode: files and some appointments can't be answered, so never block on them. */
   filesOptional?: boolean
   /** Error texts in the respondent's language. */
   messages?: Messages
@@ -120,6 +120,9 @@ export function answerSchema(field: FormField, options: SchemaOptions = {}): z.Z
       return partsAnswer(field, m, (value) => !field.required || (isObject(value) && (field.rows ?? []).every((row) => !isEmptyAnswer(value[row.id]))), m.everyRow)
     case "address":
       return partsAnswer(field, m, (value) => isObject(value) && ADDRESS_REQUIRED.every((part) => String(value[part] ?? "").trim()), m.address)
+    case "appointment":
+      if (options.filesOptional) return z.unknown() // preview: Calendly and unsaved forms have no times to pick
+      return partsAnswer(field, m, (value) => isObject(value) && Boolean(value.start ?? value.calendly), m.bookTime)
     case "product_list":
       return partsAnswer(field, m, isObject, m.required)
     case "signature":
@@ -142,7 +145,7 @@ export function answersSchema(fields: FormField[], options: SchemaOptions = {}) 
 }
 
 const LISTS = new Set<FormField["type"]>(["multi_choice", "multi_select", "picture_choice", "file_upload"])
-const UNSET = new Set<FormField["type"]>(["rating", "scale", "nps", "ranking", "matrix", "address", "product_list", "signature"])
+const UNSET = new Set<FormField["type"]>(["rating", "scale", "nps", "ranking", "matrix", "address", "product_list", "signature", "appointment"])
 
 export function emptyAnswer(field: FormField): unknown {
   if (LISTS.has(field.type)) return []

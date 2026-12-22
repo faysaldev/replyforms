@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { FormField } from "@/features/forms/types"
 import { fill, useI18n } from "@/features/i18n/context"
 import { AddressControl } from "@/features/renderer/controls/address"
+import { AppointmentControl } from "@/features/renderer/controls/appointment"
 import { MatrixControl } from "@/features/renderer/controls/matrix"
 import { PictureChoiceControl } from "@/features/renderer/controls/picture-choice"
 import { ProductListControl } from "@/features/renderer/controls/product-list"
@@ -208,6 +209,8 @@ export function FieldControl(props: ControlProps): ReactNode {
       return <RankingControl {...props} />
     case "matrix":
       return <MatrixControl {...props} />
+    case "appointment":
+      return <AppointmentControl {...props} />
     case "address":
       return <AddressControl {...props} />
     case "picture_choice":

@@ -755,6 +755,19 @@ html:not(.dark) .rf-intro h1 span {
   stroke-width: 1.6;
 }
 
+@media (min-width: 741px) {
+  #integrations .rf-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 48px 10%;
+    max-width: 860px;
+    margin-inline: auto;
+  }
+}
+#integrations .rf-row a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Plan comparison and questions */
 .rf-compare {
   border-block: 1px solid var(--line);
