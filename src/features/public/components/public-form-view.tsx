@@ -3,11 +3,12 @@
 import { LockIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { isEmptyAnswer } from "@/features/logic/engine"
 import { FormRenderer, toApiAnswers, type ThankYou } from "@/features/renderer/form-renderer"
 import { UploadContext } from "@/features/renderer/upload-context"
 import { api, unwrap } from "@/lib/api/client"
 import type { PublicForm } from "@/lib/api/server"
-import { createProgressTracker, sendEvent, visitorIdFor } from "../tracking"
+import { attemptIdFor, createProgressTracker, endAttempt, sendEvent } from "../tracking"
 import { createUploader } from "../upload"
 import { Turnstile } from "./turnstile"
 
@@ -53,7 +54,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   useEffect(() => {
     startedAt.current = Date.now()
     if (!form.open) return
-    visitorId.current = visitorIdFor(form.slug)
+    visitorId.current = attemptIdFor(form.slug)
     sendEvent(form.slug, visitorId.current, "view")
     const track = createProgressTracker(form.slug, visitorId.current, order)
     setOnAnswer(() => track)
@@ -62,6 +63,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   const draftKey = `ff:draft:${form.slug}:v${form.version}`
   const fileFields = useMemo(() => new Set(Object.values(form.schema.fields).filter((f) => f.type === "file_upload").map((f) => f.id)), [form.schema])
   const withoutFiles = useCallback((values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !fileFields.has(id))), [fileFields])
+  const [draftSaved, setDraftSaved] = useState(false)
   const timers = useRef<{ draft?: ReturnType<typeof setTimeout>; partial?: ReturnType<typeof setTimeout> }>({})
   useEffect(() => {
     const t = timers.current
@@ -76,8 +78,12 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
     (values: Record<string, unknown>) => {
       clearTimeout(timers.current.draft)
       timers.current.draft = setTimeout(() => {
+        const kept = withoutFiles(values)
+        const answered = Object.values(kept).some((v) => !isEmptyAnswer(v))
         try {
-          localStorage.setItem(draftKey, JSON.stringify(withoutFiles(values)))
+          if (answered) localStorage.setItem(draftKey, JSON.stringify(kept))
+          else localStorage.removeItem(draftKey) // an untouched form has nothing to restore
+          setDraftSaved(answered)
         } catch {
           /* storage full or blocked: drafts are a convenience */
         }
@@ -96,19 +102,22 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   )
   const loadDraft = useCallback(() => {
     try {
-      return JSON.parse(localStorage.getItem(draftKey) ?? "null") as Record<string, unknown> | null
+      const draft = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Record<string, unknown> | null
+      return draft && Object.values(draft).some((v) => !isEmptyAnswer(v)) ? draft : null
     } catch {
       return null
     }
   }, [draftKey])
   const clearDraft = useCallback(() => {
     clearTimeout(timers.current.draft)
+    setDraftSaved(false)
     try {
-      localStorage.removeItem(draftKey)
+      // Every version's draft: one left by an older version can't be restored, so it must not stay on the device.
+      for (const key of Object.keys(localStorage)) if (key.startsWith(`ff:draft:${form.slug}:`)) localStorage.removeItem(key)
     } catch {
       /* ignore */
     }
-  }, [draftKey])
+  }, [form.slug])
 
   if (!form.open) return <ClosedForm title={form.title} />
 
@@ -131,6 +140,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
     )
     clearTimeout(timers.current.partial)
     clearDraft()
+    endAttempt(form.slug)
     onSubmitted?.()
     if (receipt.redirectUrl) {
       // In an embed, take the whole page to the destination, not just the iframe.
@@ -153,6 +163,7 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
         onAnswer={onAnswer}
         extraAnswers={hidden}
         loadDraft={loadDraft}
+        draftSaved={draftSaved}
         onDiscardDraft={clearDraft}
         onValuesChange={onValuesChange}
         onSubmit={submit}

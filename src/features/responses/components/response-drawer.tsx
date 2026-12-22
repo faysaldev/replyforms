@@ -1,17 +1,6 @@
 "use client"
 
 import { BanIcon, CheckIcon, PrinterIcon, Trash2Icon } from "lucide-react"
-import { toast } from "sonner"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -19,8 +8,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
-import { useDeleteSubmission, useSetSubmissionStatus, useSubmission } from "../api"
+import { useSubmission } from "../api"
 import { AnswerValue, formatDuration } from "../format"
+import { useResponseActions } from "../undo"
 
 const fullDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
 
@@ -28,11 +18,9 @@ const fullDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle:
 export function ResponseDrawer({ formId, submissionId, onClose }: { formId: string; submissionId: string | null; onClose: () => void }) {
   const { can } = useWorkspace()
   const detail = useSubmission(submissionId)
-  const setStatus = useSetSubmissionStatus(formId)
-  const del = useDeleteSubmission(formId)
+  const actions = useResponseActions(formId)
   const s = detail.data?.submission
   const columns = detail.data?.columns ?? []
-  const onError = (e: unknown) => toast.error(errorMessage(e))
 
   return (
     <Sheet open={submissionId !== null} onOpenChange={(open) => !open && onClose()}>
@@ -41,6 +29,7 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
           <SheetTitle className="flex items-center gap-2">
             Response
             {s?.status === "SPAM" && <Badge variant="destructive">Spam</Badge>}
+            {s?.status === "PARTIAL" && <Badge variant="secondary">Unfinished</Badge>}
           </SheetTitle>
           <SheetDescription>{s ? `${fullDate.format(new Date(s.createdAt))} · version ${s.version} · ${formatDuration(s.durationMs)} to complete` : "Loading…"}</SheetDescription>
         </SheetHeader>
@@ -94,51 +83,23 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
             </Button>
             {can("EDITOR") && (
               <>
+                {s.status !== "PARTIAL" && (
+                  <Button variant="outline" size="sm" onClick={() => (s.status === "SPAM" ? actions.restore([s]) : actions.markSpam([s]))}>
+                    {s.status === "SPAM" ? <CheckIcon data-icon="inline-start" /> : <BanIcon data-icon="inline-start" />}
+                    {s.status === "SPAM" ? "Not spam" : "Mark as spam"}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={setStatus.isPending}
-                  onClick={() =>
-                    setStatus.mutate(
-                      { id: s.id, status: s.status === "SPAM" ? "COMPLETE" : "SPAM" },
-                      { onSuccess: () => toast.success(s.status === "SPAM" ? "Moved back to responses" : "Marked as spam"), onError },
-                    )
-                  }
+                  className="ml-auto text-destructive hover:text-destructive"
+                  onClick={() => {
+                    actions.remove([s])
+                    onClose()
+                  }}
                 >
-                  {s.status === "SPAM" ? <CheckIcon data-icon="inline-start" /> : <BanIcon data-icon="inline-start" />}
-                  {s.status === "SPAM" ? "Not spam" : "Mark as spam"}
+                  <Trash2Icon data-icon="inline-start" /> Delete
                 </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="ml-auto text-destructive hover:text-destructive">
-                      <Trash2Icon data-icon="inline-start" /> Delete
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this response?</AlertDialogTitle>
-                      <AlertDialogDescription>The answers and any uploaded files are permanently deleted.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <Button
-                        variant="destructive"
-                        disabled={del.isPending}
-                        onClick={() =>
-                          del.mutate(s.id, {
-                            onSuccess: () => {
-                              toast.success("Response deleted")
-                              onClose()
-                            },
-                            onError,
-                          })
-                        }
-                      >
-                        Delete permanently
-                      </Button>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
               </>
             )}
           </div>

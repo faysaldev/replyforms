@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { FieldOption } from "@/features/forms/types"
 import { newId } from "../lib/ids"
+import { pasteOptions, pastedLines } from "../lib/options"
 
 /**
  * Edits a choice field's options. Enter adds the next option; pasting several lines
@@ -51,13 +52,11 @@ export function OptionsEditor({ options, onChange, disabled }: { options: FieldO
                 }
               }}
               onPaste={(e) => {
-                const lines = e.clipboardData.getData("text").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-                if (lines.length < 2) return
+                const lines = pastedLines(e.clipboardData.getData("text"))
+                if (lines.length < 2) return // a single line pastes like normal text
                 e.preventDefault()
-                const [first, ...rest] = lines
-                const updated = options.map((o) => (o.id === option.id ? { ...o, label: (o.label + first).slice(0, 200) } : o))
-                const fresh = rest.map((label) => ({ id: newId(), label: label.slice(0, 200) }))
-                onChange([...updated.slice(0, i + 1), ...fresh, ...updated.slice(i + 1)])
+                const { selectionStart, selectionEnd, value } = e.currentTarget
+                onChange(pasteOptions(options, i, lines, { start: selectionStart ?? value.length, end: selectionEnd ?? value.length }))
               }}
             />
             {!disabled && (

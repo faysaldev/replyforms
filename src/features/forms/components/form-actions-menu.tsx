@@ -24,13 +24,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { useWorkspace } from "@/features/workspaces/context"
+import { useSubmissionCounts } from "@/features/responses/api"
+import { describeCounts } from "@/features/responses/counts"
 import { errorMessage } from "@/lib/api/errors"
 import { workspacePath } from "@/lib/navigation"
 import { useArchiveForm, useDeleteForm, useDuplicateForm, useUnarchiveForm } from "../api"
 import type { FormSummary } from "../types"
 
 /** Row / builder "⋯" menu. `extra` lets the builder add its own items on top. */
-export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormSummary, "id" | "title" | "status" | "responseCount">; extra?: ReactNode; afterDelete?: () => void }) {
+export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormSummary, "id" | "title" | "status">; extra?: ReactNode; afterDelete?: () => void }) {
   const { workspace, can } = useWorkspace()
   const router = useRouter()
   const duplicate = useDuplicateForm()
@@ -38,6 +40,7 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
   const unarchive = useUnarchiveForm()
   const del = useDeleteForm(workspace.id)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const counts = useSubmissionCounts(form.id, confirmDelete)
   const archived = form.status === "ARCHIVED"
 
   const onError = (e: unknown) => toast.error(errorMessage(e))
@@ -102,7 +105,15 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{form.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes the form, its versions and {form.responseCount} response(s). Archive it instead if you might need it later.
+              This permanently deletes the form, its versions and{" "}
+              {counts.data && !counts.isFetching ? (
+                <strong className="font-medium text-foreground">{describeCounts(counts.data)}</strong>
+              ) : counts.isError ? (
+                "all its responses"
+              ) : (
+                "its responses (counting…)"
+              )}
+              . Archive it instead if you might need it later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

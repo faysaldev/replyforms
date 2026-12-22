@@ -17,7 +17,7 @@ import { useBuilderContext } from "../context"
 import { FIELD_REGISTRY, QUICK_ADD } from "../fields/registry"
 import { removePage, renamePage } from "../lib/definition"
 import { pageDropId, type DropData } from "../lib/dnd"
-import { useBuilder, useBuilderStoreApi } from "../store"
+import { currentPageId, useBuilder, useBuilderStoreApi } from "../store"
 import { FieldCard } from "./field-card"
 
 /** Title and description are form metadata (not the draft schema): saved on blur. */
@@ -26,6 +26,13 @@ function TitleEditor() {
   const update = useUpdateFormMeta(form.id)
   const [title, setTitle] = useState(form.title)
   const [description, setDescription] = useState(form.description ?? "")
+  // Follow changes made elsewhere (Form settings), or a later blur here would save the old text back.
+  const [saved, setSaved] = useState({ title: form.title, description: form.description })
+  if (saved.title !== form.title || saved.description !== form.description) {
+    setSaved({ title: form.title, description: form.description })
+    if (saved.title !== form.title) setTitle(form.title)
+    if (saved.description !== form.description) setDescription(form.description ?? "")
+  }
 
   const commit = (patch: { title?: string; description?: string | null }) =>
     update.mutate(patch, { onError: (e) => toast.error(errorMessage(e)) })
@@ -112,15 +119,18 @@ function PageSection({ page, index, total }: { page: FormPage; index: number; to
   const store = useBuilderStoreApi()
   const fields = useBuilder((s) => s.def.fields)
   const { readOnly, dropIndicator, insertingDrag } = useBuilderContext()
+  const added = useBuilder((s) => s.addedId === page.id)
+  const current = useBuilder((s) => currentPageId(s) === page.id) && !readOnly
+  const focusPage = () => store.getState().focusPage(page.id)
   const data: DropData = { kind: "page", pageId: page.id }
   const { setNodeRef, isOver } = useDroppable({ id: pageDropId(page.id), data, disabled: readOnly })
   const pageTarget = dropIndicator && "pageId" in dropIndicator && dropIndicator.pageId === page.id && insertingDrag
 
   return (
-    <section aria-label={page.title || `Page ${index + 1}`} className="flex flex-col gap-3">
+    <section id={`page-${page.id}`} aria-label={page.title || `Page ${index + 1}`} className="flex scroll-mt-4 flex-col gap-3">
       {total > 1 && (
-        <div className="mt-4 flex items-center gap-3 first:mt-0">
-          <div className="h-px flex-1 bg-border" />
+        <div className="mt-4 flex items-center gap-3 first:mt-0" onClick={readOnly ? undefined : focusPage}>
+          <div className={cn("h-px flex-1 bg-border", current && "bg-primary/50")} />
           {readOnly ? (
             <span className="text-xs font-medium text-muted-foreground">{page.title || `Page ${index + 1}`}</span>
           ) : (
@@ -129,11 +139,18 @@ function PageSection({ page, index, total }: { page: FormPage; index: number; to
               defaultValue={page.title ?? ""}
               placeholder={`Page ${index + 1}`}
               maxLength={200}
+              onFocus={focusPage}
               onBlur={(e) => store.getState().apply((d) => renamePage(d, page.id, e.target.value.trim()))}
-              className="w-36 bg-transparent text-center text-xs font-medium text-muted-foreground outline-none placeholder:text-muted-foreground focus:text-foreground"
+              className={cn(
+                "field-sizing-content max-w-48 min-w-16 rounded bg-transparent text-center text-xs font-medium text-muted-foreground outline-none placeholder:text-muted-foreground focus:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+                current && "text-primary placeholder:text-primary",
+              )}
             />
           )}
-          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {page.fieldIds.length} {page.fieldIds.length === 1 ? "field" : "fields"}
+          </span>
+          <div className={cn("h-px flex-1 bg-border", current && "bg-primary/50")} />
           {!readOnly && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -151,12 +168,23 @@ function PageSection({ page, index, total }: { page: FormPage; index: number; to
         </div>
       )}
       <SortableContext items={page.fieldIds} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className={cn("flex min-h-16 flex-col gap-3 rounded-xl transition-colors", page.fieldIds.length === 0 && "border border-dashed p-4", (isOver || pageTarget) && page.fieldIds.length === 0 && "border-primary bg-primary/5")}>
+        <div
+          ref={setNodeRef}
+          onClick={page.fieldIds.length === 0 && !readOnly ? focusPage : undefined}
+          onAnimationEnd={(e) => e.target === e.currentTarget && added && store.getState().clearAdded()}
+          className={cn(
+            "flex min-h-16 flex-col gap-3 rounded-xl transition-colors",
+            page.fieldIds.length === 0 && "border border-dashed p-4",
+            page.fieldIds.length === 0 && current && "border-primary/50",
+            (isOver || pageTarget) && page.fieldIds.length === 0 && "border-primary bg-primary/5",
+            added && "animate-just-added",
+          )}
+        >
           {page.fieldIds.map((id, i) => {
             const field = fields[id]
             return field ? <FieldCard key={id} field={field} pageId={page.id} index={i} count={page.fieldIds.length} /> : null
           })}
-          {page.fieldIds.length === 0 && <p className="m-auto text-sm text-muted-foreground">Drop fields here</p>}
+          {page.fieldIds.length === 0 && <p className="m-auto text-sm text-muted-foreground">{current ? "New fields go here. Click one in the list, or drag it in." : "Drop fields here"}</p>}
         </div>
       </SortableContext>
     </section>

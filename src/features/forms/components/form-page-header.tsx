@@ -31,7 +31,7 @@ export function FormPageHeader({ formId }: { formId: string }) {
           <Skeleton className="h-6 w-48" />
         )}
       </div>
-      <FormTabs workspaceSlug={workspace.slug} formId={formId} responseCount={form.data?.responseCount} />
+      <FormTabs workspaceSlug={workspace.slug} formId={formId} />
     </div>
   )
 }

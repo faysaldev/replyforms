@@ -143,3 +143,11 @@
     @apply font-sans;
   }
 }
+/* A field or page that was just added in the builder. People who prefer less motion only see the selection ring. */
+@keyframes just-added {
+  0%, 40% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 45%, transparent); }
+  100% { box-shadow: 0 0 0 4px transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-just-added { animation: just-added 1.2s ease-out; }
+}

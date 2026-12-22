@@ -62,7 +62,14 @@ src/
   backoff; closing the tab fires a keepalive save and warns while changes are unsaved.
 - **Publish** saves first, then publishes. A 422 puts each problem on its field and selects the first one.
 - **Shortcuts**: ⌘Z / ⇧⌘Z undo/redo · ⌘S save · ⌘D duplicate · Delete remove · Esc deselect.
-- **Small screens**: the palette and the field settings open as sheets.
+- **Current page**: clicked fields go to the page last used (`currentPageId` in the store); a new page becomes current.
+- **Logic warnings**: `features/logic/validate.ts` mirrors the server's publish checks, so keep the two in step.
+- **Small screens**: the palette and the field settings open as sheets; "Add field" stays in the bottom bar.
+
+## Errors
+
+Each area has an `error.tsx` that renders `components/app/error-screen.tsx`. The one in `/w/[workspace]` sits inside the
+layout, so the sidebar stays usable when a page crashes.
 
 ## Public forms and embeds
 
@@ -84,8 +91,11 @@ src/
   per-question summaries (shadcn charts / Recharts; choice lists are plain HTML bars for long labels).
 - `/print/forms/<id>` and `/print/responses/<id>`: paper layouts that open the browser's print dialog
   ("Save as PDF"), so no server-side PDF engine is needed.
+- Deleting responses waits for the 7 s Undo message to close (or the page to be left) before calling the API
+  (`features/responses/undo.ts`).
 - The public form sends `view` on load, `start` on the first answer and `progress` when a new furthest question is
-  answered (a handful of requests per respondent), plus `visitorId` with the submission.
+  answered (a handful of requests per respondent), plus `visitorId` with the submission. That id stands for one attempt:
+  it survives a refresh and is replaced after each submit (`features/public/tracking.ts`).
 
 ## Logic, design, integrations and emails
 

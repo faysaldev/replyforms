@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react"
 import { createStore, useStore, type StoreApi } from "zustand"
 import type { FormDefinition } from "@/features/forms/types"
+import { locate } from "./lib/definition"
 
 const HISTORY_LIMIT = 100
 /** Consecutive edits to the same input within this window become one undo step. */
@@ -13,6 +14,12 @@ export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "conflict"
 export interface BuilderState {
   def: FormDefinition
   selectedId: string | null
+  /** The page being worked on when no field is selected. Read it through `currentPageId()`. */
+  activePageId: string | null
+  /** Field or page that was just added: pulses once on the canvas. */
+  addedId: string | null
+  /** Fields to outline on the canvas (hovering a logic rule). */
+  highlighted: readonly string[]
   past: FormDefinition[]
   future: FormDefinition[]
   /** Increments on every content change; the autosaver compares it with savedChangeId. */
@@ -21,14 +28,29 @@ export interface BuilderState {
   issues: Record<string, string[]>
   save: { status: SaveStatus; revision: number; savedChangeId: number; savedAt: string | null; error: string | null }
 
-  apply: (edit: (def: FormDefinition) => FormDefinition, opts?: { select?: string | null; coalesceKey?: string; touches?: string }) => void
+  apply: (edit: (def: FormDefinition) => FormDefinition, opts?: { select?: string | null; page?: string; added?: string; coalesceKey?: string; touches?: string }) => void
   select: (id: string | null) => void
+  /** Work on a page: clears the field selection so new fields go to the end of it. */
+  focusPage: (pageId: string) => void
+  clearAdded: () => void
+  highlight: (fieldIds: readonly string[]) => void
   undo: () => void
   redo: () => void
   setIssues: (issues: Record<string, string[]>) => void
   /** Replace everything with a server copy (initial load, restore, reload after conflict). */
   reset: (def: FormDefinition, revision: number, savedAt: string) => void
   patchSave: (patch: Partial<BuilderState["save"]>) => void
+}
+
+const pageOfField = (def: FormDefinition, fieldId: string | null) => {
+  const where = fieldId ? locate(def, fieldId) : null
+  return where ? def.pages[where.pageIndex]!.id : null
+}
+
+/** Where new fields go: the selected field's page, else the page last worked on, else the last page. */
+export function currentPageId(s: Pick<BuilderState, "def" | "selectedId" | "activePageId">): string {
+  const active = s.def.pages.some((p) => p.id === s.activePageId) ? s.activePageId : null
+  return pageOfField(s.def, s.selectedId) ?? active ?? s.def.pages.at(-1)!.id
 }
 
 export const isDirty = (s: BuilderState) => s.changeId !== s.save.savedChangeId
@@ -39,6 +61,9 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
   return createStore<BuilderState>((set, get) => ({
     def,
     selectedId: null,
+    activePageId: null,
+    addedId: null,
+    highlighted: [],
     past: [],
     future: [],
     changeId: 0,
@@ -57,18 +82,24 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
       lastCoalesce = opts.coalesceKey ? { key: opts.coalesceKey, at: now } : null
 
       const issues = opts.touches && state.issues[opts.touches] ? omit(state.issues, opts.touches) : state.issues
+      const selectedId = opts.select !== undefined ? opts.select : state.selectedId
       set({
         def: next,
         past: coalesce ? state.past : [...state.past, state.def].slice(-HISTORY_LIMIT),
         future: [],
         changeId: state.changeId + 1,
         issues,
-        selectedId: opts.select !== undefined ? opts.select : state.selectedId,
+        selectedId,
+        activePageId: opts.page ?? pageOfField(next, selectedId) ?? state.activePageId,
+        addedId: opts.added ?? state.addedId,
         save: state.save.status === "saved" ? { ...state.save, status: "dirty" } : state.save,
       })
     },
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set((s) => ({ selectedId: id, activePageId: pageOfField(s.def, id ?? s.selectedId) ?? s.activePageId })),
+    focusPage: (pageId) => set({ selectedId: null, activePageId: pageId }),
+    clearAdded: () => set({ addedId: null }),
+    highlight: (highlighted) => set({ highlighted }),
 
     undo: () => {
       const { past, def, future, changeId, save, selectedId } = get()
@@ -112,6 +143,9 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
         changeId,
         issues: {},
         selectedId: null,
+        activePageId: null,
+        addedId: null,
+        highlighted: [],
         save: { status: "saved", revision: nextRevision, savedChangeId: changeId, savedAt, error: null },
       })
     },

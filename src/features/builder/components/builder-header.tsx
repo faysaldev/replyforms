@@ -15,6 +15,7 @@ import {
   PlugIcon,
   SettingsIcon,
   Share2Icon,
+  TriangleAlertIcon,
   WorkflowIcon,
   SparklesIcon,
 } from "lucide-react"
@@ -38,6 +39,8 @@ import { formatDate } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
 import { useBuilderContext } from "../context"
 import { estimateSeconds, formatDuration } from "../lib/estimate"
+import { logicIssues } from "@/features/logic/validate"
+import { scrollToElement } from "@/lib/motion"
 import { isDirty, useBuilder, useBuilderStoreApi } from "../store"
 
 function Meta({ label, children }: { label: string; children: ReactNode }) {
@@ -60,14 +63,20 @@ function issuesByField(error: ApiError): Record<string, string[]> {
   return out
 }
 
+/** The live form is behind the draft. */
+function usePendingChanges(): boolean {
+  const { form } = useBuilderContext()
+  const dirty = useBuilder(isDirty)
+  return form.status === "PUBLISHED" && (form.hasUnpublishedChanges || dirty)
+}
+
 function PublishButton() {
   const { form, flush } = useBuilderContext()
   const store = useBuilderStoreApi()
-  const dirty = useBuilder(isDirty)
   const publish = usePublishForm()
   const unarchive = useUnarchiveForm()
   const live = form.status === "PUBLISHED"
-  const pending = live && (form.hasUnpublishedChanges || dirty)
+  const pending = usePendingChanges()
 
   if (form.status === "ARCHIVED") {
     return (
@@ -99,7 +108,7 @@ function PublishButton() {
           const first = Object.keys(issues).find((k) => k !== "form")
           if (first) {
             store.getState().select(first)
-            document.getElementById(`field-${first}`)?.scrollIntoView({ block: "center", behavior: "smooth" })
+            scrollToElement(`field-${first}`)
           }
           toast.error(error.details.length === 1 ? error.details[0]!.message : `Fix ${error.details.length} issues before publishing`)
           return
@@ -117,7 +126,7 @@ function PublishButton() {
     )
   }
   return (
-    <Button onClick={() => void onPublish()} disabled={publish.isPending}>
+    <Button id="publish-form" onClick={() => void onPublish()} disabled={publish.isPending}>
       {publish.isPending ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
       {form.publishedVersion ? "Publish changes" : "Publish"}
     </Button>
@@ -132,6 +141,8 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
   const formIssues = useBuilder((s) => s.issues.form)
   const logicIssueCount = useBuilder((s) => Object.keys(s.issues).filter((k) => k.startsWith("logic:")).length)
   const ruleCount = useBuilder((s) => s.def.logic?.length ?? 0)
+  const wrongRules = useMemo(() => Object.keys(logicIssues(def)).length, [def])
+  const pending = usePendingChanges()
   const unpublish = useUnpublishForm()
   const estimate = useMemo(() => formatDuration(estimateSeconds(def)), [def])
   const formsPath = workspacePath(workspace.slug, "/forms")
@@ -161,8 +172,13 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
           </span>
         </nav>
         <StatusBadge status={form.status} className="ml-1 hidden sm:inline-flex" />
+        {pending && (
+          <Badge variant="outline" className="hidden border-amber-500/40 text-amber-700 xl:inline-flex dark:text-amber-300" title="People still see the last published version">
+            Unpublished changes
+          </Badge>
+        )}
         <div className="mx-auto hidden md:block">
-          <FormTabs workspaceSlug={workspace.slug} formId={form.id} responseCount={form.responseCount} />
+          <FormTabs workspaceSlug={workspace.slug} formId={form.id} />
         </div>
         <div className="ml-auto flex items-center gap-1.5 md:ml-0">
           <Tooltip>
@@ -203,6 +219,11 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
         </div>
       </header>
 
+      {/* Phones: the header has no room for the sections, so they get their own row. */}
+      <div className="flex shrink-0 justify-center border-b py-2 md:hidden">
+        <FormTabs workspaceSlug={workspace.slug} formId={form.id} />
+      </div>
+
       <div className="flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 border-b px-4 py-3">
         <Meta label="Updated By">
           <UserAvatar user={{ name: form.updatedBy.name, email: form.updatedBy.name ?? "?", avatarUrl: null }} className="size-5 rounded-full text-[10px]" />
@@ -225,6 +246,7 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
           <Button variant="outline" onClick={onLogic}>
             <WorkflowIcon data-icon="inline-start" /> Logic
             {ruleCount > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{ruleCount}</span>}
+            {wrongRules > 0 && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={`${wrongRules} ${wrongRules === 1 ? "rule needs" : "rules need"} attention`} />}
           </Button>
           <Button variant="outline" onClick={onDesign}>
             <PaletteIcon data-icon="inline-start" /> Design

@@ -10,10 +10,12 @@ import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import type { FormDefinition, FormField } from "@/features/forms/types"
-import { computeLogic, nextPageIndex } from "@/features/logic/engine"
+import { computeLogic, isEmptyAnswer, nextPageIndex } from "@/features/logic/engine"
 import { ApiError, errorMessage } from "@/lib/api/errors"
+import { scrollBehavior } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
+import { progressPercent } from "./progress"
 import type { FileItem } from "./upload-context"
 
 export interface ThankYou {
@@ -39,7 +41,9 @@ interface FormRendererProps {
   onValuesChange?: (values: Answers) => void
   /** Returns answers saved in this browser, restored after mount (keeps SSR markup stable). */
   loadDraft?: () => Answers | null
-  /** "Start over" was clicked on a restored draft. */
+  /** Answers are currently kept in this browser: tells the respondent so. */
+  draftSaved?: boolean
+  /** "Start over" was confirmed. */
   onDiscardDraft?: () => void
   /** Called when a question gets a (non-empty) answer: drives start / progress analytics. */
   onAnswer?: (fieldId: string) => void
@@ -57,7 +61,7 @@ export function toApiAnswers(definition: FormDefinition, values: Answers, hidden
 }
 
 /** What respondents see. Classic layout, one page at a time, validated per page. */
-export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, extraAnswers, initialValues, onValuesChange, loadDraft, onDiscardDraft, onAnswer, onSubmit }: FormRendererProps) {
+export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, extraAnswers, initialValues, onValuesChange, loadDraft, draftSaved = false, onDiscardDraft, onAnswer, onSubmit }: FormRendererProps) {
   /** Questions per page, in order (hidden-type fields never render). */
   const pages = useMemo(
     () => definition.pages.map((p) => p.fieldIds.map((id) => definition.fields[id]).filter((f): f is FormField => !!f && f.type !== "hidden")),
@@ -84,13 +88,31 @@ export function FormRenderer({ title, description, definition, preview = false, 
     [definition, allFields, extraAnswers, preview],
   )
 
-  const form = useForm<FieldValues>({ resolver, defaultValues: defaults, mode: "onTouched" })
+  // Nothing is checked until Next or Submit, except what someone has actually typed (checkAnswer).
+  const form = useForm<FieldValues>({ resolver, defaultValues: defaults, mode: "onSubmit" })
+
+  /**
+   * After leaving a question: check what was typed, but don't nag about one left empty.
+   * Multi-select questions lose focus between two options, so those wait for Next.
+   */
+  const checkAnswer = (field: FormField) => {
+    if (field.type === "multi_choice" || field.type === "multi_select" || field.type === "file_upload") return
+    if (!isEmptyAnswer(form.getValues(field.id))) void form.trigger(field.id)
+  }
+  /** Once a question shows an error, it updates as the answer is corrected. */
+  const recheckAnswer = (field: FormField) => {
+    if (isEmptyAnswer(form.getValues(field.id))) form.clearErrors(field.id)
+    else void form.trigger(field.id)
+  }
   const values = useWatch({ control: form.control })
   const logic = useMemo(() => computeLogic(definition, { ...extraAnswers, ...values }), [definition, extraAnswers, values])
 
   /** Visited pages (indexes), so Back retraces jumps instead of walking every page. */
   const [history, setHistory] = useState<number[]>([0])
   const pageIndex = history.at(-1)!
+  /** Which way the last page change went; null until there is one (the first page appears at once). */
+  const [direction, setDirection] = useState<"forward" | "back" | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const [done, setDone] = useState<ThankYou | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -133,11 +155,11 @@ export function FormRenderer({ title, description, definition, preview = false, 
   const page = (pages[pageIndex] ?? []).filter((f) => !onPath || logic.visible.has(f.id))
   const following = nextPageIndex(definition, logic.effective, pageIndex)
   const isLast = following === "end"
-  const position = onPath ? logic.path.indexOf(pageId!) + 1 : history.length
-  const totalSteps = Math.max(position, logic.path.length)
+  const progress = progressPercent(pageIndex, definition.pages.length)
 
-  const scrollTop = () => top.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+  const scrollTop = () => top.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() })
   const back = () => {
+    setDirection("back")
     setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h))
     scrollTop()
   }
@@ -145,12 +167,14 @@ export function FormRenderer({ title, description, definition, preview = false, 
   const next = async () => {
     const names = page.filter(collectsAnswer).map((f) => f.id)
     if (!(await form.trigger(names, { shouldFocus: true })) || following === "end") return
+    setDirection("forward")
     setHistory((h) => [...h, following])
     scrollTop()
   }
 
   /** Jumps to the page that holds a question (server errors), keeping history sensible. */
   const goTo = (index: number) => {
+    setDirection(index < pageIndex ? "back" : "forward")
     setHistory((h) => (h.includes(index) ? h.slice(0, h.indexOf(index) + 1) : [...h, index]))
     scrollTop()
   }
@@ -187,7 +211,7 @@ export function FormRenderer({ title, description, definition, preview = false, 
   if (done) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center" role="status">
-        <CircleCheckIcon className="size-10 text-emerald-600" />
+        <CircleCheckIcon className="size-10 text-emerald-600 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in-0 motion-safe:zoom-in-50" />
         <h2 className="text-xl font-semibold">{done.title || "Thanks for your response!"}</h2>
         {done.message && <p className="max-w-md whitespace-pre-line text-muted-foreground">{done.message}</p>}
         {preview && <p className="text-sm text-muted-foreground">This was a preview, so nothing was saved.</p>}
@@ -208,74 +232,87 @@ export function FormRenderer({ title, description, definition, preview = false, 
   }
 
   const submitting = form.formState.isSubmitting
+  const startOver = () => {
+    form.reset(defaults)
+    setHistory([0])
+    setDirection(null)
+    setRestored(false)
+    setConfirmReset(false)
+    onDiscardDraft?.()
+  }
 
   return (
     <form onSubmit={(e) => (isLast ? void submit(e) : (e.preventDefault(), void next()))} noValidate className="flex flex-col gap-8">
       <div ref={top} className="scroll-mt-6 space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="whitespace-pre-line text-muted-foreground">{description}</p>}
-        {totalSteps > 1 && (
+        {definition.pages.length > 1 && (
           <div className="flex items-center gap-3 pt-2">
-            <Progress value={(position / totalSteps) * 100} className="h-1.5" aria-label="Progress" />
+            <Progress value={progress} className="h-1.5" aria-label="Progress" />
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {position} / {totalSteps}
+              {progress}%
             </span>
           </div>
         )}
       </div>
 
       {restored && (
-        <p className="-mt-4 flex flex-wrap items-center gap-x-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
+        <p className="-mt-4 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
           We restored the answers you started earlier.
-          <button
-            type="button"
-            className="font-medium text-foreground underline underline-offset-4"
-            onClick={() => {
-              form.reset(defaults)
-              setHistory([0])
-              setRestored(false)
-              onDiscardDraft?.()
-            }}
-          >
-            Start over
-          </button>
         </p>
       )}
 
-      {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions.</p>}
+      <div
+        key={pageIndex}
+        className={cn(
+          "flex flex-col gap-8",
+          direction && "motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0",
+          direction === "forward" && "motion-safe:slide-in-from-right-4",
+          direction === "back" && "motion-safe:slide-in-from-left-4",
+        )}
+      >
+        {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions.</p>}
 
-      {page.map((field) =>
-        collectsAnswer(field) ? (
-          <Controller
-            key={field.id}
-            control={form.control}
-            name={field.id}
-            render={({ field: rhf, fieldState }) => {
-              const id = `answer-${field.id}`
-              return (
-                <div className="flex flex-col gap-2" data-invalid={fieldState.invalid || undefined}>
-                  {field.type !== "consent" && (
-                    <label id={`${id}-label`} htmlFor={id} className="font-medium">
-                      {field.label}
-                      {logic.required.has(field.id) && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
-                    </label>
-                  )}
-                  {field.description && <p className="-mt-1 whitespace-pre-line text-sm text-muted-foreground">{field.description}</p>}
-                  <FieldControl field={field} id={id} value={rhf.value} onChange={rhf.onChange} onBlur={rhf.onBlur} invalid={fieldState.invalid} controlRef={rhf.ref} />
-                  {field.type === "file_upload" && preview && <p className="text-xs text-muted-foreground">Uploads work on the published form.</p>}
-                  {fieldState.error?.message && (
-                    <p role="alert" className="text-sm text-destructive">
-                      {fieldState.error.message}
-                    </p>
-                  )}
-                </div>
-              )
-            }}
-          />
-        ) : (
-          <FieldBlock key={field.id} field={field} />
-        ),
-      )}
+        {page.map((field) =>
+          collectsAnswer(field) ? (
+            <Controller
+              key={field.id}
+              control={form.control}
+              name={field.id}
+              render={({ field: rhf, fieldState }) => {
+                const id = `answer-${field.id}`
+                return (
+                  <div className="flex flex-col gap-2" data-invalid={fieldState.invalid || undefined}>
+                    {field.type !== "consent" && (
+                      <label id={`${id}-label`} htmlFor={id} className="font-medium">
+                        {field.label}
+                        {logic.required.has(field.id) && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+                      </label>
+                    )}
+                    {field.description && <p className="-mt-1 whitespace-pre-line text-sm text-muted-foreground">{field.description}</p>}
+                    <FieldControl field={field} id={id} value={rhf.value} onChange={(value) => {
+                        rhf.onChange(value)
+                        if (fieldState.invalid) recheckAnswer(field)
+                      }}
+                      onBlur={() => {
+                        rhf.onBlur()
+                        checkAnswer(field)
+                      }} invalid={fieldState.invalid} controlRef={rhf.ref} />
+                    {field.type === "file_upload" && preview && <p className="text-xs text-muted-foreground">Uploads work on the published form.</p>}
+                    {fieldState.error?.message && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {fieldState.error.message}
+                      </p>
+                    )}
+                  </div>
+                )
+              }}
+            />
+          ) : (
+            <FieldBlock key={field.id} field={field} />
+          ),
+        )}
+      </div>
 
       {isLast && beforeSubmit}
 
@@ -297,6 +334,29 @@ export function FormRenderer({ title, description, definition, preview = false, 
           {isLast ? submitLabel || "Submit" : "Next"}
         </Button>
       </div>
+
+      {draftSaved && (
+        <p className="-mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          {confirmReset ? (
+            <>
+              <span role="status">Clear every answer?</span>
+              <button type="button" className="py-1 font-medium text-destructive underline underline-offset-4" onClick={startOver}>
+                Yes, clear them
+              </button>
+              <button type="button" autoFocus className="py-1 font-medium text-foreground underline underline-offset-4" onClick={() => setConfirmReset(false)}>
+                Keep my answers
+              </button>
+            </>
+          ) : (
+            <>
+              <span>Saved on this device{allFields.some((f) => f.type === "file_upload") && " (except files)"}</span>
+              <button type="button" className="py-1 font-medium text-foreground underline underline-offset-4" onClick={() => setConfirmReset(true)}>
+                Start over
+              </button>
+            </>
+          )}
+        </p>
+      )}
     </form>
   )
 }

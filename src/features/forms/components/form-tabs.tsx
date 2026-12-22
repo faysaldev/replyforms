@@ -2,7 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useSubmissionCounts } from "@/features/responses/api"
 import { workspacePath } from "@/lib/navigation"
+import { describeCounts } from "@/features/responses/counts"
 import { cn } from "@/lib/utils"
 
 const TABS = [
@@ -12,8 +14,9 @@ const TABS = [
 ] as const
 
 /** Build / Responses / Insights for one form (links, so each tab is a shareable URL). */
-export function FormTabs({ workspaceSlug, formId, responseCount }: { workspaceSlug: string; formId: string; responseCount?: number }) {
+export function FormTabs({ workspaceSlug, formId }: { workspaceSlug: string; formId: string }) {
   const pathname = usePathname()
+  const counts = useSubmissionCounts(formId).data
   return (
     <nav aria-label="Form sections" className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
       {TABS.map((tab) => {
@@ -30,8 +33,10 @@ export function FormTabs({ workspaceSlug, formId, responseCount }: { workspaceSl
             )}
           >
             {tab.label}
-            {tab.path === "responses" && responseCount !== undefined && responseCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums">{responseCount}</span>
+            {tab.path === "responses" && counts && counts.complete > 0 && (
+              <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums" title={describeCounts(counts)}>
+                {counts.complete.toLocaleString()}
+              </span>
             )}
           </Link>
         )

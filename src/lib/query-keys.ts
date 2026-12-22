@@ -10,6 +10,7 @@ export const queryKeys = {
   form: (formId: string) => ["forms", formId] as const,
   formVersions: (formId: string) => ["forms", formId, "versions"] as const,
   submissions: (formId: string) => ["forms", formId, "submissions"] as const,
+  submissionCounts: (formId: string) => ["forms", formId, "submissions", "counts"] as const,
   submissionList: (formId: string, filters: object) => ["forms", formId, "submissions", "list", filters] as const,
   submission: (id: string) => ["submissions", id] as const,
   exportJob: (jobId: string) => ["exports", jobId] as const,

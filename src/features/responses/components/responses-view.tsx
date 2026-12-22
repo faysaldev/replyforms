@@ -5,7 +5,6 @@ import { BanIcon, CheckIcon, Columns3Icon, InboxIcon, SearchIcon, Share2Icon, Tr
 import Link from "next/link"
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -30,9 +29,10 @@ import { errorMessage } from "@/lib/api/errors"
 import { formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
-import { useBulkSubmissions, useSubmissions } from "../api"
+import { useSubmissionCounts, useSubmissions } from "../api"
 import { answerText, formatDuration } from "../format"
 import type { ResponseFilters, StatusFilter, Submission } from "../types"
+import { useHiddenResponses, useResponseActions } from "../undo"
 import { ExportButton } from "./export-menu"
 import { ResponseDrawer } from "./response-drawer"
 
@@ -72,6 +72,8 @@ function useColumnVisibility(formId: string) {
   return [state, setState] as const
 }
 
+const TabCount = ({ n }: { n: number | undefined }) => (n ? <span className="text-xs text-muted-foreground tabular-nums">{n.toLocaleString()}</span> : null)
+
 export function ResponsesView() {
   const { formId } = useParams<{ formId: string }>()
   const { workspace, can } = useWorkspace()
@@ -101,10 +103,13 @@ export function ResponsesView() {
 
   const filters: ResponseFilters = useMemo(() => ({ status, q, ...presetRange(preset) }), [status, q, preset])
   const list = useSubmissions(formId, filters)
-  const bulk = useBulkSubmissions(formId)
-  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.submissions) ?? [], [list.data])
+  const counts = useSubmissionCounts(formId).data
+  const actions = useResponseActions(formId)
+  const hidden = useHiddenResponses()
+  const loaded = useMemo(() => list.data?.pages.flatMap((p) => p.submissions) ?? [], [list.data])
+  const rows = useMemo(() => loaded.filter((r) => !hidden.has(r.id)), [loaded, hidden])
   const responseColumns = list.data?.pages[0]?.columns
-  const total = list.data?.pages[0]?.total ?? 0
+  const total = Math.max(0, (list.data?.pages[0]?.total ?? 0) - (loaded.length - rows.length))
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [visibility, setVisibility] = useColumnVisibility(formId)
@@ -156,20 +161,14 @@ export function ResponsesView() {
     onColumnVisibilityChange: setVisibility,
     getCoreRowModel: getCoreRowModel(),
   })
-  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
+  const selected = rows.filter((r) => rowSelection[r.id])
 
-  const runBulk = (action: "delete" | "spam" | "not_spam") =>
-    bulk.mutate(
-      { ids: selectedIds, action },
-      {
-        onSuccess: ({ affected }) => {
-          toast.success(`${affected} response${affected === 1 ? "" : "s"} ${action === "delete" ? "deleted" : action === "spam" ? "marked as spam" : "restored"}`)
-          setRowSelection({})
-          setConfirmDelete(false)
-        },
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    )
+  /** Runs an action on the selected rows; each one shows its own Undo. */
+  const run = (action: (rows: Submission[]) => void) => {
+    action(selected)
+    setRowSelection({})
+    setConfirmDelete(false)
+  }
 
   const filtered = Boolean(q) || preset !== "all"
 
@@ -181,9 +180,9 @@ export function ResponsesView() {
         <div className="flex flex-wrap items-center gap-2">
           <Tabs value={status} onValueChange={(v) => setParam({ status: v === "complete" ? null : v })}>
             <TabsList>
-              <TabsTrigger value="complete">Responses</TabsTrigger>
-              <TabsTrigger value="partial">Partial</TabsTrigger>
-              <TabsTrigger value="spam">Spam</TabsTrigger>
+              <TabsTrigger value="complete">Responses<TabCount n={counts?.complete} /></TabsTrigger>
+              <TabsTrigger value="partial">Partial<TabCount n={counts?.partial} /></TabsTrigger>
+              <TabsTrigger value="spam">Spam<TabCount n={counts?.spam} /></TabsTrigger>
               <TabsTrigger value="all">All</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -235,20 +234,20 @@ export function ResponsesView() {
         </div>
       </div>
 
-      {selectedIds.length > 0 && (
+      {selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm" role="region" aria-label="Bulk actions">
-          <span className="font-medium">{selectedIds.length} selected</span>
-          {status !== "spam" && (
-            <Button variant="outline" size="sm" disabled={bulk.isPending} onClick={() => runBulk("spam")}>
+          <span className="font-medium">{selected.length} selected</span>
+          {(status === "complete" || status === "all") && (
+            <Button variant="outline" size="sm" onClick={() => run(actions.markSpam)}>
               <BanIcon data-icon="inline-start" /> Mark as spam
             </Button>
           )}
-          {status !== "complete" && (
-            <Button variant="outline" size="sm" disabled={bulk.isPending} onClick={() => runBulk("not_spam")}>
+          {(status === "spam" || status === "all") && (
+            <Button variant="outline" size="sm" onClick={() => run(actions.restore)}>
               <CheckIcon data-icon="inline-start" /> Not spam
             </Button>
           )}
-          <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={bulk.isPending} onClick={() => setConfirmDelete(true)}>
+          <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => (selected.length > 1 ? setConfirmDelete(true) : run(actions.remove))}>
             <Trash2Icon data-icon="inline-start" /> Delete
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setRowSelection({})}>
@@ -298,7 +297,7 @@ export function ResponsesView() {
                       <span className="inline-flex size-11 items-center justify-center rounded-xl border bg-muted/50">
                         <InboxIcon className="size-5 text-muted-foreground" />
                       </span>
-                      <p className="font-medium">{filtered ? "No responses match these filters" : status === "spam" ? "No spam. Nice." : status === "partial" ? "No unfinished responses (turn on “Save partial responses” in Settings)" : "No responses yet"}</p>
+                      <p className="font-medium">{filtered ? "No responses match these filters" : status === "spam" ? "No spam. Nice." : status === "partial" ? "No unfinished responses. Turn on “Save unfinished responses” in Form settings to collect them." : "No responses yet"}</p>
                       {!filtered && status === "complete" && (
                         <Button variant="outline" asChild>
                           <Link href={workspacePath(workspace.slug, `/forms/${formId}/edit`)}>
@@ -347,14 +346,13 @@ export function ResponsesView() {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedIds.length} response{selectedIds.length === 1 ? "" : "s"}?</AlertDialogTitle>
-            <AlertDialogDescription>Answers and uploaded files are permanently deleted. Export them first if you need a copy.</AlertDialogDescription>
+            <AlertDialogTitle>Delete {selected.length} responses?</AlertDialogTitle>
+            <AlertDialogDescription>You can undo for a few seconds. After that, the answers and uploaded files are gone for good.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={bulk.isPending} onClick={() => runBulk("delete")}>
-              {bulk.isPending && <Spinner data-icon="inline-start" />}
-              Delete permanently
+            <Button variant="destructive" onClick={() => run(actions.remove)}>
+              Delete
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

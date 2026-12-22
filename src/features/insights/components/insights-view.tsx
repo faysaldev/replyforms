@@ -76,10 +76,10 @@ export function InsightsView() {
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {t ? (
           <>
-            <Kpi label="Views" value={t.views.toLocaleString()} hint="Unique visitors per day" />
-            <Kpi label="Starts" value={t.starts.toLocaleString()} hint={`${percent(t.startRate)} of views`} />
-            <Kpi label="Responses" value={t.completions.toLocaleString()} />
-            <Kpi label="Completion rate" value={percent(t.completionRate)} hint="Responses ÷ starts" />
+            <Kpi label="Views" value={t.views.toLocaleString()} hint="Times the form was opened. Refreshing doesn't count again." />
+            <Kpi label="Starts" value={t.starts.toLocaleString()} hint={t.startRate === null ? "Answered at least one question" : `${percent(t.startRate)} of views answered a question`} />
+            <Kpi label="Responses" value={t.completions.toLocaleString()} hint="Complete responses, without spam" />
+            <Kpi label="Completion rate" value={percent(t.completionRate)} hint={t.starts === 0 ? "No one has started yet" : `${t.finished.toLocaleString()} of ${t.starts.toLocaleString()} starts were submitted`} />
             <Kpi label="Time to complete" value={formatDuration(t.medianDurationMs)} hint={`median · avg ${formatDuration(t.avgDurationMs)}`} />
           </>
         ) : (
@@ -115,7 +115,7 @@ export function InsightsView() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Drop-off</CardTitle>
-            <CardDescription>How far people who started got</CardDescription>
+            <CardDescription>How far people got after starting. Questions skipped by logic count as passed.</CardDescription>
           </CardHeader>
           <CardContent>
             {!funnel.data ? (

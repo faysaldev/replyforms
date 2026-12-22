@@ -1,6 +1,7 @@
 "use client"
 
 import { PlusIcon, Trash2Icon, WorkflowIcon, XIcon } from "lucide-react"
+import { useMemo } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -9,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { FormDefinition, FormField, LogicCondition, LogicRule } from "@/features/forms/types"
 import { OPS_BY_TYPE, VALUELESS_OPS, opLabel } from "@/features/logic/engine"
+import { ruleSentence } from "@/features/logic/sentence"
+import { logicIssues } from "@/features/logic/validate"
 import { useBuilderContext } from "../context"
 import { fieldTitle } from "../fields/registry"
 import { addRule, removeRule, updateRule } from "../lib/definition"
@@ -55,11 +58,10 @@ function ValueInput({ field, condition, onChange, disabled }: { field: FormField
   )
 }
 
-function RuleCard({ rule, index }: { rule: LogicRule; index: number }) {
+function RuleCard({ rule, index, problems }: { rule: LogicRule; index: number; problems?: string[] }) {
   const store = useBuilderStoreApi()
   const { readOnly } = useBuilderContext()
   const def = useBuilder((s) => s.def)
-  const issues = useBuilder((s) => s.issues[`logic:${rule.id}`])
   const questions = questionsOf(def)
   const blocks = allBlocksOf(def)
 
@@ -69,7 +71,8 @@ function RuleCard({ rule, index }: { rule: LogicRule; index: number }) {
     save({ ...rule, conditions: rule.conditions.map((c, j) => (j === i ? { ...c, ...patch } : c)) }, `c${i}`)
 
   return (
-    <Card className="gap-3 p-4" aria-label={`Rule ${index + 1}`}>
+    <Card className="gap-3 p-4" role="group" aria-label={`Rule ${index + 1}`}>
+      <p className="text-sm font-medium break-words">{ruleSentence(def, rule)}</p>
       <div className="flex items-center gap-2 text-sm">
         <span className="font-medium">If</span>
         <Select value={rule.match} onValueChange={(match) => save({ ...rule, match: match as LogicRule["match"] }, "match")} disabled={readOnly}>
@@ -219,9 +222,9 @@ function RuleCard({ rule, index }: { rule: LogicRule; index: number }) {
         )}
       </div>
 
-      {issues && (
-        <ul className="text-sm text-destructive" role="alert">
-          {issues.map((m) => (
+      {problems && (
+        <ul className="text-sm text-amber-700 dark:text-amber-300" role="status">
+          {problems.map((m) => (
             <li key={m}>{m}</li>
           ))}
         </ul>
@@ -237,6 +240,7 @@ export function LogicDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const def = useBuilder((s) => s.def)
   const rules = def.logic ?? []
   const questions = questionsOf(def)
+  const problems = useMemo(() => logicIssues(def), [def])
 
   const add = () => {
     const first = questions[0]
@@ -271,7 +275,7 @@ export function LogicDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           <div className="flex flex-col gap-3">
             {rules.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No rules yet.</p>}
             {rules.map((rule, i) => (
-              <RuleCard key={rule.id} rule={rule} index={i} />
+              <RuleCard key={rule.id} rule={rule} index={i} problems={problems[rule.id]} />
             ))}
             {!readOnly && (
               <Button variant="outline" className="self-start" onClick={add}>

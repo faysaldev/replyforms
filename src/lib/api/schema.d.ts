@@ -759,6 +759,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formId}/submissions/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many complete, unfinished and spam responses a form has (VIEWER+) */
+        get: operations["getFormsFormIdSubmissionsCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{formId}/submissions/export.csv": {
         parameters: {
             query?: never;
@@ -1405,6 +1422,11 @@ export interface components {
         };
         /** @enum {string} */
         FieldType: "short_text" | "long_text" | "email" | "phone" | "number" | "currency" | "url" | "single_choice" | "multi_choice" | "dropdown" | "multi_select" | "rating" | "scale" | "date" | "time" | "file_upload" | "consent" | "hidden" | "heading" | "text_block" | "divider";
+        ResponseCounts: {
+            complete: number;
+            partial: number;
+            spam: number;
+        };
         ExportJob: {
             jobId: string;
             /** @enum {string} */
@@ -1419,6 +1441,7 @@ export interface components {
                 views: number;
                 starts: number;
                 completions: number;
+                finished: number;
                 startRate: number | null;
                 completionRate: number | null;
                 avgDurationMs: number | null;
@@ -5493,6 +5516,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getFormsFormIdSubmissionsCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["ResponseCounts"];
+                    };
                 };
             };
             /** @description Not signed in or session expired */

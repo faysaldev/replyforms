@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckIcon, CircleAlertIcon, EyeIcon, Redo2Icon, Undo2Icon } from "lucide-react"
+import { CheckIcon, CircleAlertIcon, EyeIcon, PlusIcon, Redo2Icon, Undo2Icon } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api, unwrap } from "@/lib/api/client"
 import { errorMessage } from "@/lib/api/errors"
 import { queryKeys } from "@/lib/query-keys"
+import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { isDirty, useBuilder, useBuilderStoreApi } from "../store"
 
@@ -44,7 +45,8 @@ function useConflictActions() {
   }
 }
 
-export function SaveStatusBar() {
+/** `onOpenPalette`: set on small screens, where the elements panel is closed and "Add" has to stay in reach. */
+export function SaveStatusBar({ onOpenPalette }: { onOpenPalette?: () => void }) {
   const { readOnly, readOnlyReason, flush } = useBuilderContext()
   const save = useBuilder((s) => s.save)
   const dirty = useBuilder(isDirty)
@@ -99,7 +101,9 @@ export function SaveStatusBar() {
           <span className="text-muted-foreground">Unsaved changes</span>
         ) : (
           <>
-            <CheckIcon className="size-4 text-emerald-600" /> Changes saved
+            <CheckIcon className="size-4 shrink-0 text-emerald-600" />
+            <span className="max-sm:hidden">Changes saved</span>
+            <span className="sm:hidden">Saved</span>
           </>
         )
     }
@@ -110,29 +114,37 @@ export function SaveStatusBar() {
       <div className="flex min-w-0 flex-1 items-center gap-2" role="status" aria-live="polite">
         {status}
       </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Undo" disabled={!canUndo} onClick={() => store.getState().undo()}>
-            <Undo2Icon />
+      {/* A conflict has to be settled first, and on a phone its buttons need the space. */}
+      <div className={cn("flex items-center gap-2", save.status === "conflict" && "max-sm:hidden")}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Undo" disabled={!canUndo} onClick={() => store.getState().undo()}>
+              <Undo2Icon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            Undo <Kbd>⌘Z</Kbd>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Redo" disabled={!canRedo} onClick={() => store.getState().redo()}>
+              <Redo2Icon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            Redo <Kbd>⇧⌘Z</Kbd>
+          </TooltipContent>
+        </Tooltip>
+        <Button size="sm" disabled={!dirty || save.status === "saving" || save.status === "conflict"} onClick={() => void flush()}>
+          Save<span className="max-sm:sr-only"> changes</span>
+        </Button>
+        {onOpenPalette && (
+          <Button variant="outline" size="sm" onClick={onOpenPalette}>
+            <PlusIcon data-icon="inline-start" /> Add field
           </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          Undo <Kbd>⌘Z</Kbd>
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Redo" disabled={!canRedo} onClick={() => store.getState().redo()}>
-            <Redo2Icon />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          Redo <Kbd>⇧⌘Z</Kbd>
-        </TooltipContent>
-      </Tooltip>
-      <Button size="sm" disabled={!dirty || save.status === "saving" || save.status === "conflict"} onClick={() => void flush()}>
-        Save changes
-      </Button>
+        )}
+      </div>
     </footer>
   )
 }

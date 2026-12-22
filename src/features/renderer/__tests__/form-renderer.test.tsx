@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import type { FormDefinition } from "@/features/forms/types"
+import { FormRenderer } from "../form-renderer"
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as never
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as never
+})
+afterEach(cleanup)
+
+const def: FormDefinition = {
+  pages: [
+    { id: "p1", fieldIds: ["name", "mail", "demo"] },
+    { id: "p2", fieldIds: ["extra"] },
+    { id: "p3", fieldIds: ["bye"] },
+  ],
+  fields: {
+    name: { id: "name", type: "short_text", label: "Name", required: true },
+    mail: { id: "mail", type: "email", label: "Email", required: true },
+    demo: { id: "demo", type: "single_choice", label: "Demo?", required: true, options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] },
+    extra: { id: "extra", type: "short_text", label: "Extra" },
+    bye: { id: "bye", type: "short_text", label: "Bye" },
+  },
+  logic: [{ id: "r1", match: "all", action: "jump", fromPageId: "p1", targetPageId: "p3", conditions: [{ fieldId: "demo", op: "equals", value: "no" }] }],
+}
+const alerts = () => screen.queryAllByRole("alert").map((e) => e.textContent)
+
+describe("FormRenderer", () => {
+  it("doesn't complain about a required question until Next, but checks what was typed", async () => {
+    const user = userEvent.setup()
+    render(<FormRenderer title="T" definition={def} />)
+    await user.click(screen.getByLabelText(/Name/))
+    await user.tab() // past an empty required question
+    await user.type(screen.getByLabelText(/Email/), "nope")
+    await user.tab()
+    await waitFor(() => expect(alerts()).toHaveLength(1)) // only the malformed email
+
+    await user.type(screen.getByLabelText(/Email/), "@example.com")
+    await waitFor(() => expect(alerts()).toEqual([])) // cleared while correcting it
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    await waitFor(() => expect(alerts()).toHaveLength(2)) // name and demo are still empty
+  })
+
+  it("keeps a radio option chosen when it is clicked again", async () => {
+    const user = userEvent.setup()
+    render(<FormRenderer title="T" definition={def} />)
+    const yes = screen.getAllByRole("radio")[0]!
+    await user.click(yes)
+    await user.click(yes)
+    await user.dblClick(yes)
+    await user.dblClick(screen.getByText("Yes"))
+    expect(yes.getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("shows progress as a share of the whole form, also after a jump", async () => {
+    const user = userEvent.setup()
+    render(<FormRenderer title="T" definition={def} />)
+    expect(screen.getByText("0%")).toBeTruthy()
+    await user.type(screen.getByLabelText(/Name/), "Ann")
+    await user.type(screen.getByLabelText(/Email/), "ann@example.com")
+    await user.click(screen.getByText("No"))
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    await screen.findByLabelText("Bye")
+    expect(screen.getByText("67%")).toBeTruthy()
+  })
+
+  it("asks before clearing answers", async () => {
+    const user = userEvent.setup()
+    const onDiscard = vi.fn()
+    render(<FormRenderer title="T" definition={def} draftSaved onDiscardDraft={onDiscard} />)
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Ann" } })
+    await user.click(screen.getByRole("button", { name: "Start over" }))
+    await user.click(screen.getByRole("button", { name: "Keep my answers" }))
+    expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("Ann")
+    expect(onDiscard).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Start over" }))
+    await user.click(screen.getByRole("button", { name: "Yes, clear them" }))
+    expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("")
+    expect(onDiscard).toHaveBeenCalledOnce()
+  })
+})

@@ -1,8 +1,14 @@
 import { api } from "@/lib/api/client"
 
-/** A random id per form in this browser: counts unique visitors without personal data. */
-export function visitorIdFor(slug: string): string {
-  const key = `ff:visitor:${slug}`
+const attemptKey = (slug: string) => `ff:attempt:${slug}`
+
+/**
+ * A random id for one attempt at a form, without personal data. It survives refreshes and
+ * later visits, and is replaced after a submit, so views, starts and responses all count
+ * the same thing.
+ */
+export function attemptIdFor(slug: string): string {
+  const key = attemptKey(slug)
   try {
     const existing = localStorage.getItem(key)
     if (existing) return existing
@@ -11,6 +17,15 @@ export function visitorIdFor(slug: string): string {
     return id
   } catch {
     return crypto.randomUUID() // storage blocked: still count, just not deduplicated
+  }
+}
+
+/** Call after a successful submit: filling in the form again is a new attempt. */
+export function endAttempt(slug: string) {
+  try {
+    localStorage.removeItem(attemptKey(slug))
+  } catch {
+    /* storage blocked: every load is a new attempt anyway */
   }
 }
 

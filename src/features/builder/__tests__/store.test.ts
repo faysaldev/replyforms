@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import type { FormDefinition } from "@/features/forms/types"
-import { addField, updateField } from "../lib/definition"
-import { createBuilderStore, isDirty } from "../store"
+import { addField, addPage, removePage, updateField } from "../lib/definition"
+import { createBuilderStore, currentPageId, isDirty } from "../store"
 
 const empty: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] }
 
@@ -50,5 +50,28 @@ describe("builder store", () => {
     expect(isDirty(s())).toBe(false)
     expect(s().save).toMatchObject({ status: "saved", revision: 9 })
     expect(s().past).toEqual([])
+  })
+
+  it("makes a new page the current one, even though a field on the old page was selected", () => {
+    const store = createBuilderStore(empty, 0, "")
+    const s = () => store.getState()
+    s().apply((d) => addField(d, { id: "a", type: "short_text", label: "A" }, { pageId: "p1" }), { select: "a" })
+    expect(currentPageId(s())).toBe("p1")
+
+    const { def, pageId } = addPage(s().def, currentPageId(s()))
+    s().apply(() => def, { select: null, page: pageId, added: pageId })
+    expect(s().selectedId).toBeNull()
+    expect(currentPageId(s())).toBe(pageId)
+
+    // Picking a field moves to its page; clicking away stays there.
+    s().select("a")
+    expect(currentPageId(s())).toBe("p1")
+    s().select(null)
+    expect(currentPageId(s())).toBe("p1")
+
+    // A page that no longer exists falls back to the last one.
+    s().focusPage(pageId)
+    s().apply((d) => removePage(d, pageId))
+    expect(currentPageId(s())).toBe("p1")
   })
 })

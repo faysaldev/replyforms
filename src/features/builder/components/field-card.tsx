@@ -38,8 +38,13 @@ function ToolButton({ label, onClick, children, disabled }: { label: string; onC
   )
 }
 
-function InsertLine() {
-  return <div className="pointer-events-none absolute inset-x-0 -top-2.5 h-0.5 rounded-full bg-primary" aria-hidden />
+/** Where a dragged field will land. */
+function InsertLine({ after = false }: { after?: boolean }) {
+  return (
+    <div className={cn("pointer-events-none absolute inset-x-0 z-20 h-1 rounded-full bg-primary", after ? "-bottom-2.5" : "-top-2.5")} aria-hidden>
+      <span className="absolute top-1/2 -left-1 size-3 -translate-y-1/2 rounded-full border-2 border-primary bg-background" />
+    </div>
+  )
 }
 
 export function FieldCard({ field, pageId, index, count }: { field: FormField; pageId: string; index: number; count: number }) {
@@ -47,6 +52,8 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
   const { readOnly, dropIndicator, insertingDrag } = useBuilderContext()
   const selected = useBuilder((s) => s.selectedId === field.id)
   const issues = useBuilder((s) => s.issues[field.id])
+  const added = useBuilder((s) => s.addedId === field.id)
+  const highlighted = useBuilder((s) => s.highlighted.includes(field.id))
   const conditional = useBuilder((s) => (s.def.logic ?? []).some((r) => r.targetFieldId === field.id))
   const meta = FIELD_REGISTRY[field.type]
   const data: DragData = { kind: "field", fieldId: field.id, pageId }
@@ -81,11 +88,14 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
             store.getState().select(field.id)
           }
         }}
+        onAnimationEnd={(e) => e.target === e.currentTarget && added && store.getState().clearAdded()}
         className={cn(
           "group/card relative rounded-xl border bg-card p-4 pl-9 shadow-xs transition-[border-color,box-shadow] outline-none",
           !readOnly && "cursor-pointer hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring/50",
           selected && "border-primary/60 ring-2 ring-primary/15",
           issues && "border-destructive/60",
+          highlighted && "border-amber-500 ring-2 ring-amber-500/40",
+          added && "animate-just-added",
         )}
       >
         {!readOnly && (
@@ -163,7 +173,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
           </ul>
         )}
       </div>
-      {marker && marker.after && <div className="pointer-events-none absolute inset-x-0 -bottom-2.5 h-0.5 rounded-full bg-primary" aria-hidden />}
+      {marker && marker.after && <InsertLine after />}
     </div>
   )
 }

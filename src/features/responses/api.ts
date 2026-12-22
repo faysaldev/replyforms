@@ -1,6 +1,6 @@
 "use client"
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQuery, type QueryClient } from "@tanstack/react-query"
 import { api, unwrap } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
 import { queryKeys } from "@/lib/query-keys"
@@ -27,43 +27,24 @@ export function useSubmission(id: string | null) {
   })
 }
 
-function useInvalidateResponses(formId: string) {
-  const qc = useQueryClient()
-  return () => {
-    void qc.invalidateQueries({ queryKey: queryKeys.submissions(formId) })
-    void qc.invalidateQueries({ queryKey: ["forms", formId, "analytics"] })
-    void qc.invalidateQueries({ queryKey: queryKeys.forms("") }) // response counts in lists
-  }
-}
-
-export function useSetSubmissionStatus(formId: string) {
-  const invalidate = useInvalidateResponses(formId)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "COMPLETE" | "SPAM" }) =>
-      unwrap(api.PATCH("/submissions/{submissionId}", { params: { path: { submissionId: id } }, body: { status } })),
-    onSuccess: (_d, { id }) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.submission(id) })
-      invalidate()
-    },
+/** How many complete, unfinished and spam responses there are right now (never served from an old cache). */
+export function useSubmissionCounts(formId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.submissionCounts(formId),
+    queryFn: () => unwrap(api.GET("/forms/{formId}/submissions/counts", { params: { path: { formId } } })),
+    enabled,
+    staleTime: 0,
   })
 }
 
-export function useDeleteSubmission(formId: string) {
-  const invalidate = useInvalidateResponses(formId)
-  return useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE("/submissions/{submissionId}", { params: { path: { submissionId: id } } })),
-    onSuccess: invalidate,
-  })
-}
-
-export function useBulkSubmissions(formId: string) {
-  const invalidate = useInvalidateResponses(formId)
-  return useMutation({
-    mutationFn: (body: { ids: string[]; action: "delete" | "spam" | "not_spam" }) =>
-      unwrap(api.POST("/forms/{formId}/submissions/bulk", { params: { path: { formId } }, body })),
-    onSuccess: invalidate,
-  })
+/** After responses change: refresh this form's lists, counts and insights, and the counts in form lists. */
+export async function invalidateResponses(qc: QueryClient, formId: string) {
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.submissions(formId) }),
+    qc.invalidateQueries({ queryKey: ["submissions"] }),
+    qc.invalidateQueries({ queryKey: ["forms", formId, "analytics"] }),
+    qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "workspaces" && queryKey[2] === "forms" }),
+  ])
 }
 
 /** Opens a short-lived signed link to a respondent's file. */

@@ -31,14 +31,18 @@ import { useAutosave } from "../hooks/use-autosave"
 import { useBuilderShortcuts } from "../hooks/use-builder-shortcuts"
 import { addField, addPage, locate, moveField, type Position } from "../lib/definition"
 import { builderCollision, type DragData, type DropData } from "../lib/dnd"
+import { readFlag, sharedKey, writeFlag } from "../lib/first-steps"
 import { pushRecent } from "../lib/recent"
-import { BuilderStoreContext, createBuilderStore, useBuilder, useBuilderStoreApi } from "../store"
+import { scrollToElement } from "@/lib/motion"
+import { BuilderStoreContext, createBuilderStore, currentPageId, useBuilder, useBuilderStoreApi } from "../store"
 import { BuilderCanvas } from "./builder-canvas"
 import { BuilderHeader } from "./builder-header"
 import { ElementPalette } from "./element-palette"
 import { FieldInspector } from "./field-inspector"
 import { FormDetailsDialog } from "./form-details-dialog"
+import { FirstSteps } from "./first-steps"
 import { FormOutline } from "./form-outline"
+import { PageNavigator } from "./page-navigator"
 import { PreviewDialog } from "./preview-dialog"
 import { SaveStatusBar } from "./save-status-bar"
 import { DesignDialog } from "./design-dialog"
@@ -97,6 +101,13 @@ function BuilderWorkspace({ formId }: { formId: string }) {
     () => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("integrations") ? "integrations" : null),
   )
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shared, setShared] = useState(() => readFlag(sharedKey(formId)))
+  const openShare = () => {
+    setDialog("share")
+    if (form.status !== "PUBLISHED") return // nothing to share yet
+    writeFlag(sharedKey(formId))
+    setShared(true)
+  }
   const wide = useMediaQuery("(min-width: 1280px)") // inspector as a side panel
   const desktop = useMediaQuery("(min-width: 1024px)") // palette as a side panel
 
@@ -109,26 +120,25 @@ function BuilderWorkspace({ formId }: { formId: string }) {
         (def) => {
           let position = at
           if (!position) {
-            // Default: below the selected field, else at the end of the last page.
+            // Default: below the selected field, else at the end of the current page.
             const sel = store.getState().selectedId
             const where = sel ? locate(def, sel) : null
-            position = where ? { pageId: def.pages[where.pageIndex]!.id, index: where.index + 1 } : { pageId: def.pages.at(-1)!.id }
+            position = { pageId: currentPageId(store.getState()), index: where ? where.index + 1 : undefined }
           }
           return addField(def, field, position)
         },
-        { select: field.id },
+        { select: field.id, added: field.id },
       )
-      requestAnimationFrame(() => document.getElementById(`field-${field.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }))
+      requestAnimationFrame(() => scrollToElement(`field-${field.id}`, "nearest"))
     },
     [store],
   )
 
   const insertPage = useCallback(() => {
-    store.getState().apply((def) => {
-      const sel = store.getState().selectedId
-      const where = sel ? locate(def, sel) : null
-      return addPage(def, where ? def.pages[where.pageIndex]!.id : undefined).def
-    })
+    // The new page becomes the current one, so the next clicked field lands on it.
+    const { def, pageId } = addPage(store.getState().def, currentPageId(store.getState()))
+    store.getState().apply(() => def, { select: null, page: pageId, added: pageId })
+    requestAnimationFrame(() => scrollToElement(`page-${pageId}`))
   }, [store])
 
   // ── drag and drop ────────────────────────────────────────────
@@ -190,6 +200,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
 
   const leftPanel = (
     <Tabs defaultValue="elements" className="flex h-full min-h-0 flex-col gap-0">
+      <PageNavigator onPick={() => setPaletteOpen(false)} />
       <TabsList variant="line" className="w-full shrink-0 justify-stretch rounded-none border-b px-2">
         <TabsTrigger value="elements">Elements</TabsTrigger>
         <TabsTrigger value="outline">My Form</TabsTrigger>
@@ -198,15 +209,23 @@ function BuilderWorkspace({ formId }: { formId: string }) {
         <ElementPalette onAdded={() => setPaletteOpen(false)} />
       </TabsContent>
       <TabsContent value="outline" className="min-h-0 flex-1 overflow-y-auto p-3">
-        <FormOutline onPick={() => setPaletteOpen(false)} />
+        <FormOutline onPick={() => setPaletteOpen(false)} onLogic={() => setDialog("logic")} />
       </TabsContent>
+      <FirstSteps
+        shared={shared}
+        onOpen={(step) => {
+          if (step === "logic" || step === "design") setDialog(step)
+          else if (step === "share") openShare()
+          else if (step === "publish") document.getElementById("publish-form")?.focus()
+        }}
+      />
     </Tabs>
   )
 
   return (
     <BuilderContext.Provider value={ctx}>
       <div className="flex h-full min-h-0 flex-col">
-        <BuilderHeader onPreview={() => setDialog("preview")} onVersions={() => setDialog("versions")} onDetails={() => setDialog("details")} onShare={() => setDialog("share")} onLogic={() => setDialog("logic")} onDesign={() => setDialog("design")} onIntegrations={() => setDialog("integrations")} />
+        <BuilderHeader onPreview={() => setDialog("preview")} onVersions={() => setDialog("versions")} onDetails={() => setDialog("details")} onShare={openShare} onLogic={() => setDialog("logic")} onDesign={() => setDialog("design")} onIntegrations={() => setDialog("integrations")} />
 
         <DndContext sensors={sensors} collisionDetection={builderCollision} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (setActive(null), setIndicator(null))}>
           <div className="flex min-h-0 flex-1">
@@ -226,13 +245,13 @@ function BuilderWorkspace({ formId }: { formId: string }) {
           <DragOverlay dropAnimation={null}>{active && <DragPreview drag={active} />}</DragOverlay>
         </DndContext>
 
-        <SaveStatusBar />
+        <SaveStatusBar onOpenPalette={desktop ? undefined : () => setPaletteOpen(true)} />
       </div>
 
       {/* Small screens: palette and inspector become sheets. */}
       {!desktop && !readOnly && (
         <Sheet open={paletteOpen} onOpenChange={setPaletteOpen}>
-          <SheetContent side="left" className="w-80 p-0">
+          <SheetContent side="left" className="w-80 p-0 pt-10">
             <SheetHeader className="sr-only">
               <SheetTitle>Add a field</SheetTitle>
               <SheetDescription>Pick a field type to add to the form.</SheetDescription>

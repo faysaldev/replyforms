@@ -1,12 +1,13 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useRef } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { SubmitButton } from "@/components/app/submit-button"
 import { TextField } from "@/components/app/text-field"
+import { useUnsavedGuard } from "@/components/app/unsaved-guard"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -18,6 +19,7 @@ import { FORM_TYPES } from "@/features/forms/types"
 import { handleFormError } from "@/lib/forms"
 import { useBuilderContext } from "../context"
 import { useBuilder } from "../store"
+import { TokenPicker } from "./token-picker"
 
 const detailsSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(200),
@@ -34,13 +36,24 @@ const settingsSchema = z.object({
   savePartials: z.boolean(),
 })
 
-function DetailsTab() {
+type TabId = "details" | "responses" | "emails"
+interface TabProps {
+  onDirty: (tab: TabId, dirty: boolean) => void
+}
+
+/** Tells the dialog about unsaved edits: they get a dot on the tab and a question before closing. */
+function useReportDirty(tab: TabId, dirty: boolean, onDirty: TabProps["onDirty"]) {
+  useEffect(() => onDirty(tab, dirty), [tab, dirty, onDirty])
+}
+
+function DetailsTab({ onDirty }: TabProps) {
   const { form, readOnly } = useBuilderContext()
   const update = useUpdateFormMeta(form.id)
   const details = useForm({
     resolver: zodResolver(detailsSchema),
     values: { title: form.title, type: form.type ?? "Other", description: form.description ?? "" },
   })
+  useReportDirty("details", details.formState.isDirty, onDirty)
   const types = FORM_TYPES.includes(form.type ?? "") || !form.type ? FORM_TYPES : [form.type, ...FORM_TYPES]
 
   return (
@@ -49,7 +62,7 @@ function DetailsTab() {
       onSubmit={details.handleSubmit((v) =>
         update.mutate(
           { title: v.title, type: v.type, description: v.description.trim() || null },
-          { onSuccess: () => toast.success("Details saved"), onError: (e) => handleFormError(e, details.setError, ["title", "type", "description"]) },
+          { onSuccess: () => (details.reset(v), toast.success("Details saved")), onError: (e) => handleFormError(e, details.setError, ["title", "type", "description"]) },
         ),
       )}
     >
@@ -98,7 +111,7 @@ function DetailsTab() {
   )
 }
 
-function ResponsesTab() {
+function ResponsesTab({ onDirty }: TabProps) {
   const { form, readOnly } = useBuilderContext()
   const update = useUpdateFormSettings(form.id)
   const s = form.settings
@@ -113,6 +126,7 @@ function ResponsesTab() {
       savePartials: s.savePartials ?? false,
     },
   })
+  useReportDirty("responses", settings.formState.isDirty, onDirty)
   const opt = (v: string) => v.trim() || undefined
 
   return (
@@ -130,7 +144,7 @@ function ResponsesTab() {
             savePartials: v.savePartials,
           },
           {
-            onSuccess: () => toast.success("Settings saved. They apply to the live form right away."),
+            onSuccess: () => (settings.reset(v), toast.success("Settings saved. They apply to the live form right away.")),
             onError: (e) => handleFormError(e, settings.setError, ["submitLabel", "thankYouTitle", "thankYouMessage", "redirectUrl"]),
           },
         ),
@@ -204,16 +218,12 @@ const emailSchema = z.object({
 })
 
 /** Confirmation email to the respondent (autoresponder). */
-function EmailsTab() {
+function EmailsTab({ onDirty }: TabProps) {
   const { form, readOnly } = useBuilderContext()
   const update = useUpdateFormSettings(form.id)
   const def = useBuilder((st) => st.def)
   const ar = form.settings.autoresponder
   const emailFields = def.pages.flatMap((p) => p.fieldIds).map((id) => def.fields[id]).filter((f) => f?.type === "email")
-  const tokenFields = def.pages
-    .flatMap((p) => p.fieldIds)
-    .map((id) => def.fields[id])
-    .filter((f) => f && !f.sensitive && !["statement", "file_upload", "signature"].includes(f.type))
   const email = useForm({
     resolver: zodResolver(emailSchema),
     values: {
@@ -224,6 +234,7 @@ function EmailsTab() {
       includeAnswers: ar.includeAnswers,
     },
   })
+  useReportDirty("emails", email.formState.isDirty, onDirty)
   const enabled = useWatch({ control: email.control, name: "enabled" })
   const messageRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -251,7 +262,7 @@ function EmailsTab() {
         update.mutate(
           { ...form.settings, autoresponder: { ...v, emailFieldId: v.emailFieldId || undefined } },
           {
-            onSuccess: () => toast.success(v.enabled ? "Confirmation email is on" : "Email settings saved"),
+            onSuccess: () => (email.reset(v), toast.success(v.enabled ? "Confirmation email is on" : "Email settings saved")),
             onError: (e) =>
               handleFormError(e, (name, err) => email.setError(String(name).replace("autoresponder.", "") as keyof typeof v, err), [
                 "autoresponder.emailFieldId",
@@ -323,17 +334,8 @@ function EmailsTab() {
                       }}
                       aria-invalid={fieldState.invalid || undefined}
                     />
-                    <div className="flex flex-wrap gap-1" aria-label="Insert an answer">
-                      <button type="button" className="rounded-full border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => insertToken("form")}>
-                        Form title
-                      </button>
-                      {tokenFields.slice(0, 12).map((f) => (
-                        <button key={f!.id} type="button" className="max-w-40 truncate rounded-full border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => insertToken(f!.id)}>
-                          {f!.label || f!.type}
-                        </button>
-                      ))}
-                    </div>
-                    <FieldDescription>Click a chip to insert that answer into the message.</FieldDescription>
+                    {!readOnly && <TokenPicker def={def} onInsert={insertToken} />}
+                    <FieldDescription>Click a question to insert its answer into the message.</FieldDescription>
                     {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
                   </Field>
                 )}
@@ -364,32 +366,53 @@ function EmailsTab() {
   )
 }
 
+const TABS: { id: TabId; label: string; Panel: (props: TabProps) => ReactNode }[] = [
+  { id: "details", label: "Details", Panel: DetailsTab },
+  { id: "responses", label: "After submit", Panel: ResponsesTab },
+  { id: "emails", label: "Emails", Panel: EmailsTab },
+]
+const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false }
+
 /** ⚙ Form settings: details, what happens on submit, and the confirmation email. */
 export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [unsaved, setUnsaved] = useState(CLEAN)
+  const onDirty = useCallback((tab: TabId, dirty: boolean) => setUnsaved((u) => (u[tab] === dirty ? u : { ...u, [tab]: dirty })), [])
+  const { requestClose, prompt } = useUnsavedGuard(open && Object.values(unsaved).some(Boolean), () => {
+    setUnsaved(CLEAN)
+    onOpenChange(false)
+  })
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Form settings</DialogTitle>
-          <DialogDescription>Details, the thank-you screen, notifications and confirmation emails.</DialogDescription>
-        </DialogHeader>
-        <Tabs defaultValue="details">
-          <TabsList className="w-full">
-            <TabsTrigger value="details">Details</TabsTrigger>
-            <TabsTrigger value="responses">After submit</TabsTrigger>
-            <TabsTrigger value="emails">Emails</TabsTrigger>
-          </TabsList>
-          <TabsContent value="details" className="mt-4">
-            <DetailsTab />
-          </TabsContent>
-          <TabsContent value="responses" className="mt-4">
-            <ResponsesTab />
-          </TabsContent>
-          <TabsContent value="emails" className="mt-4">
-            <EmailsTab />
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : requestClose())}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Form settings</DialogTitle>
+            <DialogDescription>Details, the thank-you screen, notifications and confirmation emails.</DialogDescription>
+          </DialogHeader>
+          <Tabs defaultValue="details">
+            <TabsList className="w-full">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.id} value={t.id}>
+                  {t.label}
+                  {unsaved[t.id] && (
+                    <span className="size-1.5 rounded-full bg-amber-500">
+                      <span className="sr-only">(unsaved changes)</span>
+                    </span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {/* forceMount: switching tabs only hides them, so unsaved edits stay. */}
+            {TABS.map(({ id, Panel }) => (
+              <TabsContent key={id} value={id} forceMount className="mt-4 data-[state=inactive]:hidden">
+                <Panel onDirty={onDirty} />
+              </TabsContent>
+            ))}
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+      {prompt}
+    </>
   )
 }
