@@ -74,11 +74,13 @@ layout, so the sidebar stays usable when a page crashes.
 ## Public forms and embeds
 
 - `/f/<slug>`: the live form, server-rendered (title/OG tags from the form), no account needed.
-  Query parameters fill hidden fields: `/f/abc?utm_source=newsletter`.
+  Query parameters fill hidden fields and any question with a link name: `/f/abc?utm_source=newsletter&name=Ann`.
+  `?lang=ar` picks a language the form offers.
 - `/embed/<slug>`: the same form without page chrome. Only `/embed/*` may be framed by other sites
   (`next.config.ts` sets `frame-ancestors`); everything else is clickjacking-protected.
 - `public/embed.js`: `<div data-replyforms="SLUG"></div><script async src="https://APP/embed.js"></script>`
-  auto-resizes the iframe; `data-replyforms-popup="SLUG"` on any element opens the form in a popup.
+  auto-resizes the iframe; `data-replyforms-popup="SLUG"` on any element opens the form in a popup,
+  `data-replyforms-panel` in a slide-in panel, `data-replyforms-tab` adds a side tab and `data-replyforms-page` fills the page.
 - File questions upload straight to object storage with progress (presigned PUT), then submit the upload ids.
 - Optional bot challenge: set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` here and `TURNSTILE_SECRET` on the API.
 
@@ -112,6 +114,21 @@ layout, so the sidebar stays usable when a page crashes.
 - **Drafts**: the public form keeps answers in `localStorage` per form version and restores them with a "Start over"
   option; they are cleared after submitting.
 
+
+## Better forms (roadmap phase 2)
+
+- **Shared rules**: `features/logic/{engine,piping,quiz}.ts`, and `features/i18n/` mirror the server
+  (`forms.logic.ts`, `forms.quiz.ts`, `forms.i18n.ts`, `forms.piping.ts`). Change both sides together. The server's
+  result is the one that counts; quiz answers never reach the respondent's browser before they submit.
+- **Logic dialog**: Rules, Calculations, Endings and Quiz. The first matching ending wins, otherwise the thank-you screen.
+- **Form settings → Access / Sharing**: password, closing date, limits, one response per person, email code, save for
+  later, link preview and "hide from search engines".
+- **Save for later**: the emailed link is `/f/<slug>#resume=<token>`. The token stays in the fragment, so it is never sent
+  to a server log, and is removed from the address bar when the page opens.
+- **Custom CSS** is scoped to the form (`features/themes/custom-css.ts`). There is no custom JavaScript on purpose: forms
+  share a domain with the app.
+- **Submit stays inactive until React is ready**; an earlier click would reload the page and lose the answers.
+- **Templates**: `/w/<ws>/templates`. **Brand kit**: workspace settings → Brand.
 
 ## ReplyForms homepage and assets
 

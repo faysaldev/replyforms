@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Controller, useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -84,6 +84,10 @@ const CHECKED_ON_NEXT = new Set<FormField["type"]>(["multi_choice", "multi_selec
 const ONE_CLICK = new Set<FormField["type"]>(["single_choice", "rating", "scale", "nps"])
 const FOCUSABLE = "input:not([tabindex='-1']), textarea, [role=combobox], [role=radio], button"
 
+const never = () => () => {}
+/** False in the server's HTML. A submit before React is ready would reload the page and lose the answers. */
+const useReady = () => useSyncExternalStore(never, () => true, () => false)
+
 /** What respondents see: a page (or one question) at a time, validated before moving on. */
 export function FormRenderer({
   title,
@@ -134,6 +138,7 @@ export function FormRenderer({
   )
 
   // Nothing is checked until Next or Submit, except what someone has actually typed (checkAnswer).
+  const ready = useReady()
   const form = useForm<FieldValues>({ resolver, defaultValues: defaults, mode: "onSubmit" })
 
   /** After leaving a question: check what was typed, but don't nag about one left empty. */
@@ -447,7 +452,7 @@ export function FormRenderer({
               {m.back}
             </Button>
           )}
-          <Button type="submit" disabled={submitting} className="rf-button min-w-28">
+          <Button type="submit" disabled={submitting || !ready} className={cn("rf-button min-w-28", !ready && "disabled:opacity-100")}>
             {submitting && <Spinner data-icon="inline-start" />}
             {isLast ? submitLabel || m.submit : m.next}
           </Button>

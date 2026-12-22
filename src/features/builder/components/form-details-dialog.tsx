@@ -380,7 +380,7 @@ export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpe
             <DialogDescription>Details, the thank-you screen, emails, who can respond and how the link looks.</DialogDescription>
           </DialogHeader>
           <Tabs defaultValue="details">
-            <TabsList className="w-full justify-start overflow-x-auto">
+            <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>
                   {t.label}

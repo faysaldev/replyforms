@@ -98,7 +98,7 @@ export function RankingControl({ field, id, value, onChange, onBlur, disabled, c
       onBlur={onBlur}
       className="flex flex-col gap-2 outline-none"
     >
-      <p className="text-xs text-muted-foreground">{m.rankHint}</p>
+      <p className="text-xs text-muted-foreground print:hidden">{m.rankHint}</p>
       <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy} disabled={disabled}>
           <ol className="flex flex-col gap-2">
