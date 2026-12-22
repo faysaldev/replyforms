@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useWorkspace } from "@/features/workspaces/context"
+import { useDebounced } from "@/hooks/use-debounced"
 import { errorMessage } from "@/lib/api/errors"
 import { formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
@@ -29,15 +30,6 @@ const TABS: { value: ListStatus; label: string }[] = [
   { value: "closed", label: "Closed" },
   { value: "archived", label: "Archived" },
 ]
-
-function useDebounced<T>(value: T, ms: number) {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return debounced
-}
 
 export function FormsView() {
   const { workspace, can } = useWorkspace()

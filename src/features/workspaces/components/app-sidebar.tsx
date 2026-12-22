@@ -6,6 +6,7 @@ import {
   ContactIcon,
   FileTextIcon,
   HomeIcon,
+  LayoutTemplateIcon,
   ListTodoIcon,
   SettingsIcon,
   UsersIcon,
@@ -56,6 +57,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Workflow",
     items: [
       { label: "Forms", icon: FileTextIcon, href: "/forms", prefix: true },
+      { label: "Templates", icon: LayoutTemplateIcon, href: "/templates" },
       { label: "Automations", icon: BotIcon },
     ],
   },

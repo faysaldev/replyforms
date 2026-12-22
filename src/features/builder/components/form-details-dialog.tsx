@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -11,14 +11,19 @@ import { useUnsavedGuard } from "@/components/app/unsaved-guard"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useUpdateFormMeta, useUpdateFormSettings } from "@/features/forms/api"
 import { FORM_TYPES } from "@/features/forms/types"
+import { isRedirectUrl } from "@/features/logic/validate"
 import { handleFormError } from "@/lib/forms"
 import { useBuilderContext } from "../context"
 import { useBuilder } from "../store"
+import { useReportDirty, type TabId, type TabProps } from "./settings-tab"
+import { EmailQuestionSelect, SettingSwitch } from "./setting-switch"
+import { AccessTab } from "./form-access-tab"
+import { SharingTab } from "./form-sharing-tab"
+import { TokenTextarea, textTokens } from "./token-input"
 import { TokenPicker } from "./token-picker"
 
 const detailsSchema = z.object({
@@ -31,20 +36,14 @@ const settingsSchema = z.object({
   submitLabel: z.string().trim().max(40),
   thankYouTitle: z.string().trim().max(200),
   thankYouMessage: z.string().trim().max(2000),
-  redirectUrl: z.union([z.literal(""), z.url({ protocol: /^https?$/, message: "Use a full link starting with https://" }).max(2000)]),
+  redirectUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((url) => !url || isRedirectUrl(url), "Use a full link starting with https://"),
   notifyOnSubmit: z.boolean(),
   savePartials: z.boolean(),
 })
-
-type TabId = "details" | "responses" | "emails"
-interface TabProps {
-  onDirty: (tab: TabId, dirty: boolean) => void
-}
-
-/** Tells the dialog about unsaved edits: they get a dot on the tab and a question before closing. */
-function useReportDirty(tab: TabId, dirty: boolean, onDirty: TabProps["onDirty"]) {
-  useEffect(() => onDirty(tab, dirty), [tab, dirty, onDirty])
-}
 
 function DetailsTab({ onDirty }: TabProps) {
   const { form, readOnly } = useBuilderContext()
@@ -114,6 +113,8 @@ function DetailsTab({ onDirty }: TabProps) {
 function ResponsesTab({ onDirty }: TabProps) {
   const { form, readOnly } = useBuilderContext()
   const update = useUpdateFormSettings(form.id)
+  const def = useBuilder((st) => st.def)
+  const tokens = textTokens(def, { atEnd: true })
   const s = form.settings
   const settings = useForm({
     resolver: zodResolver(settingsSchema),
@@ -153,14 +154,46 @@ function ResponsesTab({ onDirty }: TabProps) {
       <fieldset disabled={readOnly}>
         <FieldGroup>
           <TextField control={settings.control} name="submitLabel" label="Submit button text" placeholder="Submit" />
-          <TextField control={settings.control} name="thankYouTitle" label="Thank-you title" placeholder="Thanks for your response!" />
+          <Controller
+            control={settings.control}
+            name="thankYouTitle"
+            render={({ field }) => (
+              <Field>
+                <FieldLabel htmlFor="ty-title">Thank-you title</FieldLabel>
+                <TokenTextarea
+                  id="ty-title"
+                  def={def}
+                  tokens={tokens}
+                  rows={1}
+                  maxLength={200}
+                  disabled={readOnly}
+                  placeholder="Thanks for your response!"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              </Field>
+            )}
+          />
           <Controller
             control={settings.control}
             name="thankYouMessage"
             render={({ field }) => (
               <Field>
                 <FieldLabel htmlFor="ty-message">Thank-you message</FieldLabel>
-                <Textarea id="ty-message" rows={3} maxLength={2000} placeholder="We'll be in touch within two working days." {...field} />
+                <TokenTextarea
+                  id="ty-message"
+                  def={def}
+                  tokens={tokens}
+                  rows={3}
+                  maxLength={2000}
+                  disabled={readOnly}
+                  placeholder="We'll be in touch within two working days."
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+                {def.endings.length > 0 && <FieldDescription>Shown when none of your endings match (Logic → Endings).</FieldDescription>}
               </Field>
             )}
           />
@@ -172,31 +205,19 @@ function ResponsesTab({ onDirty }: TabProps) {
             placeholder="https://example.com/thanks"
             description="Optional. Respondents go here instead of seeing the thank-you screen."
           />
-          <Controller
+          <SettingSwitch
             control={settings.control}
             name="notifyOnSubmit"
-            render={({ field }) => (
-              <Field orientation="horizontal" className="items-start justify-between">
-                <div>
-                  <FieldLabel htmlFor="notify">Email me about new responses</FieldLabel>
-                  <FieldDescription>Sent to the form&apos;s creator with a summary. Sensitive answers are never included.</FieldDescription>
-                </div>
-                <Switch id="notify" checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
-              </Field>
-            )}
+            label="Email me about new responses"
+            description="Sent to the form's creator with a summary. Sensitive answers are never included."
+            disabled={readOnly}
           />
-          <Controller
+          <SettingSwitch
             control={settings.control}
             name="savePartials"
-            render={({ field }) => (
-              <Field orientation="horizontal" className="items-start justify-between">
-                <div>
-                  <FieldLabel htmlFor="partials">Save unfinished responses</FieldLabel>
-                  <FieldDescription>Answers are saved as people type and show under the Partial tab, so you can follow up on drop-offs.</FieldDescription>
-                </div>
-                <Switch id="partials" checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
-              </Field>
-            )}
+            label="Save unfinished responses"
+            description="Answers are saved as people type and show under the Partial tab, so you can follow up on drop-offs."
+            disabled={readOnly}
           />
           {!readOnly && (
             <SubmitButton pending={update.isPending} disabled={!settings.formState.isDirty} className="w-full">
@@ -223,7 +244,10 @@ function EmailsTab({ onDirty }: TabProps) {
   const update = useUpdateFormSettings(form.id)
   const def = useBuilder((st) => st.def)
   const ar = form.settings.autoresponder
-  const emailFields = def.pages.flatMap((p) => p.fieldIds).map((id) => def.fields[id]).filter((f) => f?.type === "email")
+  const emailFields = def.pages
+    .flatMap((p) => p.fieldIds)
+    .map((id) => def.fields[id])
+    .filter((f) => f?.type === "email")
   const email = useForm({
     resolver: zodResolver(emailSchema),
     values: {
@@ -275,47 +299,16 @@ function EmailsTab({ onDirty }: TabProps) {
     >
       <fieldset disabled={readOnly}>
         <FieldGroup>
-          <Controller
+          <SettingSwitch
             control={email.control}
             name="enabled"
-            render={({ field }) => (
-              <Field orientation="horizontal" className="items-start justify-between">
-                <div>
-                  <FieldLabel htmlFor="ar-enabled">Send a confirmation email</FieldLabel>
-                  <FieldDescription>Respondents get an email right after submitting. Replies go to you.</FieldDescription>
-                </div>
-                <Switch id="ar-enabled" checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
-              </Field>
-            )}
+            label="Send a confirmation email"
+            description="Respondents get an email right after submitting. Replies go to you."
+            disabled={readOnly}
           />
           {enabled && (
             <>
-              <Controller
-                control={email.control}
-                name="emailFieldId"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid || undefined}>
-                    <FieldLabel htmlFor="ar-field">Send to the answer of</FieldLabel>
-                    {emailFields.length ? (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={readOnly}>
-                        <SelectTrigger id="ar-field" className="w-full" aria-invalid={fieldState.invalid || undefined}>
-                          <SelectValue placeholder="Choose an Email question" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {emailFields.map((f) => (
-                            <SelectItem key={f!.id} value={f!.id}>
-                              {f!.label || "Untitled email question"}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <FieldDescription>Add an Email question to your form to use this.</FieldDescription>
-                    )}
-                    {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
-                  </Field>
-                )}
-              />
+              <EmailQuestionSelect control={email.control} name="emailFieldId" label="Send to the answer of" def={def} disabled={readOnly} />
               <TextField control={email.control} name="subject" label="Subject" />
               <Controller
                 control={email.control}
@@ -340,18 +333,12 @@ function EmailsTab({ onDirty }: TabProps) {
                   </Field>
                 )}
               />
-              <Controller
+              <SettingSwitch
                 control={email.control}
                 name="includeAnswers"
-                render={({ field }) => (
-                  <Field orientation="horizontal" className="items-start justify-between">
-                    <div>
-                      <FieldLabel htmlFor="ar-answers">Include a copy of their answers</FieldLabel>
-                      <FieldDescription>Sensitive and hidden answers are left out.</FieldDescription>
-                    </div>
-                    <Switch id="ar-answers" checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
-                  </Field>
-                )}
+                label="Include a copy of their answers"
+                description="Sensitive and hidden answers are left out."
+                disabled={readOnly}
               />
             </>
           )}
@@ -370,8 +357,10 @@ const TABS: { id: TabId; label: string; Panel: (props: TabProps) => ReactNode }[
   { id: "details", label: "Details", Panel: DetailsTab },
   { id: "responses", label: "After submit", Panel: ResponsesTab },
   { id: "emails", label: "Emails", Panel: EmailsTab },
+  { id: "access", label: "Access", Panel: AccessTab },
+  { id: "sharing", label: "Sharing", Panel: SharingTab },
 ]
-const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false }
+const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false, access: false, sharing: false }
 
 /** ⚙ Form settings: details, what happens on submit, and the confirmation email. */
 export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -385,13 +374,13 @@ export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpe
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : requestClose())}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Form settings</DialogTitle>
-            <DialogDescription>Details, the thank-you screen, notifications and confirmation emails.</DialogDescription>
+            <DialogDescription>Details, the thank-you screen, emails, who can respond and how the link looks.</DialogDescription>
           </DialogHeader>
           <Tabs defaultValue="details">
-            <TabsList className="w-full">
+            <TabsList className="w-full justify-start overflow-x-auto">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>
                   {t.label}

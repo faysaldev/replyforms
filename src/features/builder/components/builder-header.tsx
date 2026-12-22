@@ -10,6 +10,7 @@ import {
   FileTextIcon,
   HistoryIcon,
   InfoIcon,
+  LanguagesIcon,
   PauseCircleIcon,
   PaletteIcon,
   PlugIcon,
@@ -105,7 +106,7 @@ function PublishButton() {
         if (error instanceof ApiError && error.status === 422) {
           const issues = issuesByField(error)
           store.getState().setIssues(issues)
-          const first = Object.keys(issues).find((k) => k !== "form")
+          const first = Object.keys(issues).find((k) => store.getState().def.fields[k])
           if (first) {
             store.getState().select(first)
             scrollToElement(`field-${first}`)
@@ -133,14 +134,14 @@ function PublishButton() {
   )
 }
 
-export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLogic, onDesign, onIntegrations }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void; onLogic: () => void; onDesign: () => void; onIntegrations: () => void }) {
+export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLogic, onLanguages, onDesign, onIntegrations }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void; onLogic: () => void; onLanguages: () => void; onDesign: () => void; onIntegrations: () => void }) {
   const { form, readOnly } = useBuilderContext()
   const { workspace } = useWorkspace()
   const router = useRouter()
   const def = useBuilder((s) => s.def)
   const formIssues = useBuilder((s) => s.issues.form)
   const logicIssueCount = useBuilder((s) => Object.keys(s.issues).filter((k) => k.startsWith("logic:")).length)
-  const ruleCount = useBuilder((s) => s.def.logic?.length ?? 0)
+  const ruleCount = useBuilder((s) => s.def.logic.length + s.def.variables.length + s.def.endings.length)
   const wrongRules = useMemo(() => Object.keys(logicIssues(def)).length, [def])
   const pending = usePendingChanges()
   const unpublish = useUnpublishForm()
@@ -246,7 +247,11 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
           <Button variant="outline" onClick={onLogic}>
             <WorkflowIcon data-icon="inline-start" /> Logic
             {ruleCount > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{ruleCount}</span>}
-            {wrongRules > 0 && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={`${wrongRules} ${wrongRules === 1 ? "rule needs" : "rules need"} attention`} />}
+            {wrongRules > 0 && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={`${wrongRules} ${wrongRules === 1 ? "problem" : "problems"} in the logic`} />}
+          </Button>
+          <Button variant="outline" onClick={onLanguages}>
+            <LanguagesIcon data-icon="inline-start" /> Languages
+            {def.languages.others.length > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{def.languages.others.length + 1}</span>}
           </Button>
           <Button variant="outline" onClick={onDesign}>
             <PaletteIcon data-icon="inline-start" /> Design
@@ -273,7 +278,7 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
           {formIssues && <span>{formIssues.join(" · ")}</span>}
           {logicIssueCount > 0 && (
             <Button variant="link" size="sm" className="h-auto p-0 text-destructive" onClick={onLogic}>
-              {logicIssueCount} logic rule{logicIssueCount === 1 ? " needs" : "s need"} attention
+              {logicIssueCount === 1 ? "One problem" : `${logicIssueCount} problems`} in the logic: open it to fix
             </Button>
           )}
         </div>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition, FormField } from "@/features/forms/types"
 import { addField, addPage, duplicateField, moveField, nudgeField, orderedFields, removeField, removePage, updateField } from "../definition"
 
 const f = (id: string, extra: Partial<FormField> = {}): FormField => ({ id, type: "short_text", label: id, ...extra })
 const def = (): FormDefinition => ({
+  ...emptyDefinition(),
   pages: [
     { id: "p1", fieldIds: ["a", "b"] },
     { id: "p2", fieldIds: ["c"] },
@@ -64,7 +66,7 @@ describe("definition operations", () => {
     expect(withPage.pages.map((p) => p.id)).toEqual(["p1", pageId, "p2"])
     expect(layout(removePage(def(), "p2"))).toEqual(["abc"])
     expect(layout(removePage(def(), "p1"))).toEqual(["abc"])
-    const single: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] }
+    const single: FormDefinition = emptyDefinition("p1")
     expect(removePage(single, "p1")).toBe(single) // never zero pages
   })
 

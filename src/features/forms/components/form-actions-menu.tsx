@@ -1,6 +1,6 @@
 "use client"
 
-import { ArchiveIcon, ArchiveRestoreIcon, CopyIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, CopyIcon, LayoutTemplateIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, type ReactNode } from "react"
@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useWorkspace } from "@/features/workspaces/context"
 import { useSubmissionCounts } from "@/features/responses/api"
 import { describeCounts } from "@/features/responses/counts"
+import { SaveTemplateDialog } from "@/features/templates/components/save-template-dialog"
 import { errorMessage } from "@/lib/api/errors"
 import { workspacePath } from "@/lib/navigation"
 import { useArchiveForm, useDeleteForm, useDuplicateForm, useUnarchiveForm } from "../api"
@@ -40,6 +41,7 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
   const unarchive = useUnarchiveForm()
   const del = useDeleteForm(workspace.id)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const counts = useSubmissionCounts(form.id, confirmDelete)
   const archived = form.status === "ARCHIVED"
 
@@ -78,6 +80,9 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
               >
                 <CopyIcon /> Duplicate
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setSavingTemplate(true)}>
+                <LayoutTemplateIcon /> Save as template
+              </DropdownMenuItem>
               {archived ? (
                 <DropdownMenuItem onSelect={() => unarchive.mutate(form.id, { onSuccess: () => toast.success("Form restored"), onError })}>
                   <ArchiveRestoreIcon /> Unarchive
@@ -99,6 +104,8 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <SaveTemplateDialog form={form} open={savingTemplate} onOpenChange={setSavingTemplate} />
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

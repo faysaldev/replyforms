@@ -29,6 +29,18 @@ export function endAttempt(slug: string) {
   }
 }
 
+/** This browser, for forms that accept one response per person. Not linked to anything personal. */
+export function deviceId(): string {
+  const key = "ff:device"
+  try {
+    const id = localStorage.getItem(key) ?? crypto.randomUUID()
+    localStorage.setItem(key, id)
+    return id
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
 type EventType = "view" | "start" | "progress"
 
 /** Fire-and-forget: analytics must never slow down or break the form. */

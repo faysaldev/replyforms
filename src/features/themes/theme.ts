@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react"
+import type { BrandKit, FormTheme } from "@/features/forms/types"
 
 export interface ThemeTokens {
   primaryColor: string
@@ -32,6 +33,11 @@ export const PRESETS: { name: string; theme: Pick<ThemeTokens, "primaryColor" | 
   { name: "Sunset", theme: { primaryColor: "#ea580c", backgroundColor: "#fff7ed", cardColor: "#fffbf5" } },
   { name: "Midnight", theme: { primaryColor: "#a78bfa", backgroundColor: "#0b1020", cardColor: "#151a2e" } },
 ]
+
+/** What respondents see: forms that follow the brand kit take its colours, font, corners and logo. */
+export function effectiveTheme(theme: FormTheme, kit: BrandKit | null | undefined): FormTheme {
+  return theme.useBrandKit && kit ? { ...theme, ...kit } : theme
+}
 
 /** WCAG relative luminance of a #rrggbb colour (0 = black, 1 = white). */
 export function luminance(hex: string): number {

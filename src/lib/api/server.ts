@@ -1,5 +1,7 @@
 import "server-only"
+import { headers } from "next/headers"
 import { cache } from "react"
+import { pickLanguage } from "@/features/i18n/languages"
 import type { components } from "./schema"
 
 export type PublicForm = components["schemas"]["PublicForm"]
@@ -19,3 +21,9 @@ export const getPublicForm = cache(async (slug: string): Promise<PublicForm | nu
   const body = (await res.json()) as { data: { form: PublicForm } }
   return body.data.form
 })
+
+/** The language to show first. Decided on the server, so the first paint is already right. */
+export async function requestLanguage(form: PublicForm, searchParams: Promise<Record<string, string | string[] | undefined>>) {
+  const { lang } = await searchParams
+  return pickLanguage(form.schema.languages, [lang ?? null].flat()[0], (await headers()).get("accept-language"))
+}

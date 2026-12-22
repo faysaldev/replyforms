@@ -22,8 +22,8 @@ export function emailTokens(def: FormDefinition): Token[] {
     .filter((f) => FIELD_REGISTRY[f.type].input)
     .map((f) => ({
       id: f.id,
-      label: fieldTitle(f),
-      blocked: f.sensitive ? "Sensitive answers are never put in emails" : f.type === "file_upload" ? "Files can't be put in the message" : null,
+      label: fieldTitle(f, def),
+      blocked: f.sensitive ? "Sensitive answers are never put in emails" : f.type === "file_upload" || f.type === "signature" ? "Files and signatures can't be put in the message" : null,
     }))
 }
 
@@ -72,7 +72,7 @@ export function TokenPicker({ def, onInsert }: { def: FormDefinition; onInsert: 
         )}
         {shown.length === 0 && !"form title".includes(q) && <p className="text-xs text-muted-foreground">No questions match “{query}”.</p>}
       </div>
-      {tokens.some((t) => t.blocked) && <p className="text-xs text-muted-foreground">Greyed-out questions are sensitive or ask for files, so they can&apos;t go in an email.</p>}
+      {tokens.some((t) => t.blocked) && <p className="text-xs text-muted-foreground">Greyed-out questions are sensitive, or ask for files or signatures, so they can&apos;t go in an email.</p>}
     </div>
   )
 }

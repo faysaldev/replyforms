@@ -4,8 +4,9 @@ import { MonitorIcon, SmartphoneIcon } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { FormRenderer } from "@/features/renderer/form-renderer"
-import { ThemedFormFrame } from "@/features/themes/themed-form-frame"
+import { FormPreview } from "@/features/renderer/form-preview"
+import { effectiveTheme } from "@/features/themes/theme"
+import { useWorkspace } from "@/features/workspaces/context"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { useBuilder } from "../store"
@@ -13,6 +14,7 @@ import { useBuilder } from "../store"
 /** Shows the current (unsaved) draft exactly as respondents will see it. */
 export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { form } = useBuilderContext()
+  const { workspace } = useWorkspace()
   const def = useBuilder((s) => s.def)
   const changeId = useBuilder((s) => s.changeId)
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop")
@@ -35,18 +37,8 @@ export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className={cn("mx-auto transition-[max-width]", device === "desktop" ? "max-w-none" : "max-w-[420px]")}>
-            <ThemedFormFrame theme={form.theme} className="min-h-full">
             {/* Remount on edits so the preview never shows stale answers for changed fields. */}
-            <FormRenderer
-              key={changeId}
-              title={form.title}
-              description={form.description}
-              definition={def}
-              submitLabel={form.settings.submitLabel}
-              thankYou={{ title: form.settings.thankYouTitle, message: form.settings.thankYouMessage }}
-              preview
-            />
-            </ThemedFormFrame>
+            <FormPreview key={changeId} form={form} definition={def} theme={effectiveTheme(form.theme, workspace.brandKit)} className="min-h-full" />
           </div>
         </div>
       </DialogContent>

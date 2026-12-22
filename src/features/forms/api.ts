@@ -46,7 +46,7 @@ export function useForm(formId: string) {
 export function useCreateForm(workspaceId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { title: string; type?: string | null }) =>
+    mutationFn: (body: { title?: string; type?: string | null; templateId?: string }) =>
       unwrap(api.POST("/workspaces/{workspaceId}/forms", { params: { path: { workspaceId } }, body })),
     onSuccess: ({ form }) => syncForm(qc, form),
   })
@@ -87,11 +87,23 @@ export function useUpdateFormTheme(formId: string) {
   })
 }
 
-/** Uploads a theme image straight to storage; resolves with its file id. */
-export async function uploadFormAsset(formId: string, file: File): Promise<string> {
-  const ticket = await unwrap(api.POST("/forms/{formId}/assets", { ...byForm(formId), body: { fileName: file.name, contentType: file.type, size: file.size } }))
+/** Password respondents need to open the form; null removes it. */
+export function useUpdateFormPassword(formId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (password: string | null) => (await unwrap(api.PUT("/forms/{formId}/password", { ...byForm(formId), body: { password } }))).form,
+    onSuccess: (form) => qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, hasPassword: form.hasPassword, updatedAt: form.updatedAt, updatedBy: form.updatedBy } : form)),
+  })
+}
+
+/** Uploads an image (logo, option picture, link preview) straight to storage; resolves with its file id. */
+export async function uploadAsset(workspaceId: string, file: File): Promise<string> {
+  const params = { path: { workspaceId } }
+  const ticket = await unwrap(api.POST("/workspaces/{workspaceId}/assets", { params, body: { fileName: file.name, contentType: file.type, size: file.size } }))
   const res = await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: file })
   if (!res.ok) throw new Error(`Upload failed (${res.status})`)
+  // The server checks what really arrived before anything can use it.
+  await unwrap(api.POST("/workspaces/{workspaceId}/assets/{fileId}/confirm", { params: { path: { workspaceId, fileId: ticket.uploadId } } }))
   return ticket.uploadId
 }
 

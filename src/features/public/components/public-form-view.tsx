@@ -1,47 +1,50 @@
 "use client"
 
-import { LockIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { FormField, Language } from "@/features/forms/types"
+import { useI18n } from "@/features/i18n/context"
+import { localizeDefinition, translator } from "@/features/i18n/localize"
 import { isEmptyAnswer } from "@/features/logic/engine"
-import { FormRenderer, toApiAnswers, type ThankYou } from "@/features/renderer/form-renderer"
+import { FormRenderer, SubmitCancelled, toApiAnswers, type ThankYou } from "@/features/renderer/form-renderer"
 import { UploadContext } from "@/features/renderer/upload-context"
 import { api, unwrap } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/errors"
 import type { PublicForm } from "@/lib/api/server"
-import { attemptIdFor, createProgressTracker, endAttempt, sendEvent } from "../tracking"
+import { valuesFromLink } from "../prefill"
+import { currentResumeToken, forgetResumeToken, takeResumeToken } from "../resume"
+import { attemptIdFor, createProgressTracker, deviceId, endAttempt, sendEvent } from "../tracking"
 import { createUploader } from "../upload"
+import { EmailCodePanel, SaveForLater } from "./email-panels"
 import { Turnstile } from "./turnstile"
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
-/** Hidden fields are filled from the link: ?utm_source=newsletter → the hidden field named "utm_source". */
-function useHiddenValues(form: PublicForm) {
+interface PublicFormViewProps {
+  form: PublicForm
+  /** Proof that the password was entered, for forms that have one. */
+  accessToken?: string
+  language: Language
+  onLanguage: (language: Language) => void
+  /** The server refused the response for good; another screen takes over. */
+  onStopped: (reason: "closed" | "already" | "locked") => void
+  onSubmitted?: () => void
+}
+
+const answeredOnly = (answers: Record<string, unknown>) => Object.fromEntries(Object.entries(answers).filter(([, v]) => !isEmptyAnswer(v)))
+
+/** Answers that only exist for this visit: files and signatures are never stored unfinished. */
+const NOT_KEPT = new Set<FormField["type"]>(["file_upload", "signature"])
+
+/** The live form: renderer + uploads + bot protection + saving + submit. Used by /f and /embed. */
+export function PublicFormView({ form, accessToken, language, onLanguage, onStopped, onSubmitted }: PublicFormViewProps) {
+  const { m } = useI18n()
   const params = useSearchParams()
-  return useMemo(() => {
-    const values: Record<string, string> = {}
-    for (const field of Object.values(form.schema.fields)) {
-      if (field.type !== "hidden") continue
-      const value = params.get(field.label)
-      if (value) values[field.id] = value.slice(0, 500)
-    }
-    return values
-  }, [form.schema.fields, params])
-}
-
-export function ClosedForm({ title }: { title: string }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <LockIcon className="size-8 text-muted-foreground" />
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="text-muted-foreground">This form is no longer accepting responses.</p>
-    </div>
-  )
-}
-
-/** The live form: renderer + uploads + bot protection + submit. Used by /f and /embed. */
-export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubmitted?: () => void }) {
-  const hidden = useHiddenValues(form)
-  const uploader = useMemo(() => createUploader(form.slug), [form.slug])
+  const { hidden, visible: prefilled } = useMemo(() => valuesFromLink(form.schema, params), [form.schema, params])
+  const localized = useMemo(() => localizeDefinition(form.schema, language), [form.schema, language])
+  const t = translator(form.schema, language)
+  const path = { params: { path: { slug: form.slug } } }
+  const uploader = useMemo(() => createUploader(form.slug, accessToken), [form.slug, accessToken])
   const [token, setToken] = useState<string | null>(null)
   const honeypot = useRef<HTMLInputElement>(null)
   const startedAt = useRef(0)
@@ -53,16 +56,15 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   const [onAnswer, setOnAnswer] = useState<((fieldId: string) => void) | undefined>(undefined)
   useEffect(() => {
     startedAt.current = Date.now()
-    if (!form.open) return
     visitorId.current = attemptIdFor(form.slug)
     sendEvent(form.slug, visitorId.current, "view")
     const track = createProgressTracker(form.slug, visitorId.current, order)
     setOnAnswer(() => track)
-  }, [form.slug, form.open, order])
+  }, [form.slug, order])
 
   const draftKey = `ff:draft:${form.slug}:v${form.version}`
-  const fileFields = useMemo(() => new Set(Object.values(form.schema.fields).filter((f) => f.type === "file_upload").map((f) => f.id)), [form.schema])
-  const withoutFiles = useCallback((values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !fileFields.has(id))), [fileFields])
+  const storable = useCallback((values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !NOT_KEPT.has(form.schema.fields[id]?.type ?? "hidden"))), [form.schema])
+  const latest = useRef<Record<string, unknown>>({})
   const [draftSaved, setDraftSaved] = useState(false)
   const timers = useRef<{ draft?: ReturnType<typeof setTimeout>; partial?: ReturnType<typeof setTimeout> }>({})
   useEffect(() => {
@@ -76,9 +78,10 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
   /** Drafts stay in this browser; partial responses (if the owner enabled them) go to the server. */
   const onValuesChange = useCallback(
     (values: Record<string, unknown>) => {
+      latest.current = values
       clearTimeout(timers.current.draft)
       timers.current.draft = setTimeout(() => {
-        const kept = withoutFiles(values)
+        const kept = storable(values)
         const answered = Object.values(kept).some((v) => !isEmptyAnswer(v))
         try {
           if (answered) localStorage.setItem(draftKey, JSON.stringify(kept))
@@ -91,23 +94,40 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
       if (!form.settings.savePartials || !visitorId.current) return
       clearTimeout(timers.current.partial)
       timers.current.partial = setTimeout(() => {
-        const answers = Object.fromEntries(Object.entries(toApiAnswers(form.schema, withoutFiles(values), hidden)).filter(([, v]) => v !== "" && v !== undefined && !(Array.isArray(v) && v.length === 0)))
+        const answers = answeredOnly(toApiAnswers(form.schema, storable(values), hidden))
         if (Object.keys(answers).length === 0) return
         void api
-          .POST("/public/forms/{slug}/partial", { params: { path: { slug: form.slug } }, body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined } })
+          .POST("/public/forms/{slug}/partial", { params: { path: { slug: form.slug } }, body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined, accessToken } })
           .catch(() => undefined)
       }, 4000)
     },
-    [draftKey, form.schema, form.settings.savePartials, form.slug, hidden, withoutFiles],
+    [draftKey, form.schema, form.settings.savePartials, form.slug, hidden, storable, accessToken],
   )
-  const loadDraft = useCallback(() => {
+  const loadLocalDraft = () => {
     try {
       const draft = JSON.parse(localStorage.getItem(draftKey) ?? "null") as Record<string, unknown> | null
       return draft && Object.values(draft).some((v) => !isEmptyAnswer(v)) ? draft : null
     } catch {
       return null
     }
-  }, [draftKey])
+  }
+  const [linkExpired, setLinkExpired] = useState(false)
+  /** A "continue later" link brings its own answers; otherwise this browser's draft. */
+  const loadDraft = async () => {
+    const token = takeResumeToken(form.slug)
+    if (!token) return loadLocalDraft()
+    try {
+      const saved = await unwrap(api.POST("/public/forms/{slug}/resume/open", { ...path, body: { token, accessToken } }))
+      const { languages } = form.schema
+      const theirs = [languages.default, ...languages.others].find((l) => l === saved.language)
+      if (theirs && theirs !== language) onLanguage(theirs)
+      return saved.answers
+    } catch {
+      forgetResumeToken(form.slug)
+      setLinkExpired(true)
+      return loadLocalDraft()
+    }
+  }
   const clearDraft = useCallback(() => {
     clearTimeout(timers.current.draft)
     setDraftSaved(false)
@@ -119,15 +139,43 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
     }
   }, [form.slug])
 
-  if (!form.open) return <ClosedForm title={form.title} />
-
   const challenge = form.requiresChallenge && TURNSTILE_SITE_KEY
 
-  const submit = async (answers: Record<string, unknown>): Promise<ThankYou> => {
+  const saveForLater = async (email: string) => {
+    await unwrap(
+      api.POST("/public/forms/{slug}/resume", {
+        ...path,
+        body: { email, answers: answeredOnly(toApiAnswers(form.schema, storable(latest.current), hidden)), language, accessToken, resumeToken: currentResumeToken(form.slug) },
+      }),
+    )
+  }
+  const typedEmail = () => {
+    const field = Object.values(form.schema.fields).find((f) => f.type === "email" && !isEmptyAnswer(latest.current[f.id]))
+    return field ? String(latest.current[field.id]) : ""
+  }
+
+  /** The code step before submitting: submit() waits until it is confirmed or cancelled. */
+  const [codeStep, setCodeStep] = useState<{ email: string; done: (token: string | null) => void } | null>(null)
+  const verified = useRef<{ email: string; token: string } | null>(null)
+  const sendCode = async (email: string) => void (await unwrap(api.POST("/public/forms/{slug}/verify-email", { ...path, body: { email, accessToken } })))
+  const proveEmail = async (email: string): Promise<string> => {
+    if (verified.current?.email === email) return verified.current.token
+    await sendCode(email)
+    const token = await new Promise<string | null>((done) => setCodeStep({ email, done }))
+    setCodeStep(null)
+    if (!token) throw new SubmitCancelled()
+    verified.current = { email, token }
+    return token
+  }
+
+  const send = async (answers: Record<string, unknown>) => {
     if (form.requiresChallenge && !token) throw new Error("Please complete the verification first.")
-    const receipt = await unwrap(
+    const emailField = form.settings.verifyEmailFieldId
+    const email = emailField ? String(answers[emailField] ?? "").trim() : ""
+    const emailToken = email ? await proveEmail(email) : undefined
+    return unwrap(
       api.POST("/public/forms/{slug}/submit", {
-        params: { path: { slug: form.slug } },
+        ...path,
         body: {
           answers: toApiAnswers(form.schema, answers, hidden),
           startedAt: startedAt.current || undefined,
@@ -135,12 +183,33 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
           turnstileToken: token ?? undefined,
           referrer: document.referrer || undefined,
           visitorId: visitorId.current || undefined,
+          deviceId: deviceId(),
+          resumeToken: currentResumeToken(form.slug),
+          accessToken,
+          emailToken,
+          language,
         },
       }),
     )
+  }
+
+  const submit = async (answers: Record<string, unknown>): Promise<ThankYou> => {
+    const receipt = await send(answers).catch((error: unknown) => {
+      if (!(error instanceof ApiError)) throw error
+      const reason = error.status === 410 ? "closed" : error.status === 401 ? "locked" : error.status === 409 && error.details.some((d) => d.path === "respondent") ? "already" : null
+      if (reason) {
+        onStopped(reason)
+        throw new SubmitCancelled()
+      }
+      if (error.status === 429) throw new ApiError(429, error.code, m.tooMany)
+      // The server's own messages are in English; answers it refused are shown on their questions.
+      if (language !== "en" && error.fieldIssues.length === 0) throw new Error(m.genericError)
+      throw error
+    })
     clearTimeout(timers.current.partial)
     clearDraft()
     endAttempt(form.slug)
+    forgetResumeToken(form.slug)
     onSubmitted?.()
     if (receipt.redirectUrl) {
       // In an embed, take the whole page to the destination, not just the iframe.
@@ -150,27 +219,36 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
         window.location.href = receipt.redirectUrl
       }
     }
-    return { title: receipt.thankYouTitle, message: receipt.thankYouMessage }
+    return { title: receipt.thankYouTitle, message: receipt.thankYouMessage, quiz: receipt.quiz }
   }
 
   return (
     <UploadContext.Provider value={uploader}>
+      {linkExpired && (
+        <p role="status" className="mb-6 rounded-lg bg-muted px-3 py-2 text-sm">
+          {m.linkExpired}
+        </p>
+      )}
       <FormRenderer
-        title={form.title}
-        description={form.description}
-        definition={form.schema}
-        submitLabel={form.settings.submitLabel}
+        title={t("form.title", form.title)}
+        description={form.description ? t("form.description", form.description) : null}
+        definition={localized}
+        layout={form.theme.layout}
+        submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : null}
         onAnswer={onAnswer}
         extraAnswers={hidden}
+        initialValues={prefilled}
         loadDraft={loadDraft}
         draftSaved={draftSaved}
         onDiscardDraft={clearDraft}
         onValuesChange={onValuesChange}
         onSubmit={submit}
+        hideActions={codeStep !== null}
+        afterActions={form.settings.allowResume && <SaveForLater suggestedEmail={typedEmail} onSave={saveForLater} />}
         beforeSubmit={
           <>
             {/* Honeypot: invisible to people and screen readers; bots fill every input. */}
-            <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <div aria-hidden className="sr-only">
               <label>
                 Website
                 <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
@@ -179,6 +257,17 @@ export function PublicFormView({ form, onSubmitted }: { form: PublicForm; onSubm
             {challenge && <Turnstile siteKey={TURNSTILE_SITE_KEY!} onToken={setToken} />}
             {form.requiresChallenge && !TURNSTILE_SITE_KEY && (
               <p className="text-sm text-destructive">Verification is not configured for this site (NEXT_PUBLIC_TURNSTILE_SITE_KEY).</p>
+            )}
+            {codeStep && (
+              <EmailCodePanel
+                email={codeStep.email}
+                onCancel={() => codeStep.done(null)}
+                onResend={() => sendCode(codeStep.email)}
+                onConfirm={async (code) => {
+                  const { emailToken } = await unwrap(api.POST("/public/forms/{slug}/verify-email/confirm", { ...path, body: { email: codeStep.email, code } }))
+                  codeStep.done(emailToken)
+                }}
+              />
             )}
           </>
         }

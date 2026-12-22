@@ -16,8 +16,13 @@ export type LeadMapping = NonNullable<FormField["leadMapping"]>
 export type LogicRule = S["LogicRule"]
 export type LogicCondition = S["LogicCondition"]
 export type LogicOp = LogicCondition["op"]
+export type FormVariable = S["FormVariable"]
+export type Calculation = S["Calculation"]
+export type FormEnding = S["FormEnding"]
 export type FormSettings = S["FormSettings"]
 export type FormTheme = S["FormTheme"]
+export type BrandKit = S["BrandKit"]
+export type Language = FormDefinition["languages"]["default"]
 
 export const FORM_TYPES = ["Survey", "Lead form", "Registration", "Feedback", "Application", "Grant form", "Quiz", "Other"]
 
@@ -26,4 +31,15 @@ export const STATUS_LABEL: Record<FormStatus, string> = {
   PUBLISHED: "Published",
   CLOSED: "Closed",
   ARCHIVED: "Archived",
+}
+
+/** Settings of a form nobody has configured, for previews of things that aren't forms yet. */
+export const DEFAULT_SETTINGS: FormSettings = {
+  notifyOnSubmit: false,
+  savePartials: false,
+  autoresponder: { enabled: false, subject: "", message: "", includeAnswers: false },
+  access: { onePerPerson: false },
+  verifyEmail: { enabled: false },
+  allowResume: false,
+  share: { imageFileId: null, noIndex: false },
 }

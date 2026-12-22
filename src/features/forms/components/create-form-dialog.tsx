@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { PlusIcon } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
@@ -75,6 +76,9 @@ export function CreateFormDialog({ open, onOpenChange }: { open: boolean; onOpen
             <SubmitButton pending={create.isPending} className="w-full">
               Create and open builder
             </SubmitButton>
+            <Button variant="link" size="sm" className="h-auto p-0" asChild>
+              <Link href={workspacePath(workspace.slug, "/templates")}>Or start from a template</Link>
+            </Button>
           </FieldGroup>
         </form>
       </DialogContent>

@@ -53,7 +53,7 @@ export function FormOutline({ onPick, onLogic }: { onPick?: () => void; onLogic:
                     >
                       <span className="w-4 text-right text-xs text-muted-foreground tabular-nums">{i + 1}</span>
                       <Icon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="flex-1 truncate">{fieldTitle(field)}</span>
+                      <span className="flex-1 truncate">{fieldTitle(field, def)}</span>
                       {issues[id] && <CircleAlertIcon className="size-4 text-destructive" aria-label="Has problems" />}
                     </button>
                   </li>

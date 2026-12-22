@@ -14,7 +14,7 @@ const LAYOUT = new Set(["heading", "text_block", "divider", "hidden"])
 export function firstSteps(def: FormDefinition, form: Pick<Form, "publishedVersion">, seen: { designed: boolean; shared: boolean }): FirstStep[] {
   return [
     { id: "questions", label: "Add questions", optional: false, done: Object.values(def.fields).some((f) => !LAYOUT.has(f.type)) },
-    { id: "logic", label: "Set up logic", optional: true, done: (def.logic ?? []).length > 0 },
+    { id: "logic", label: "Set up logic", optional: true, done: def.logic.length + def.calculations.length + def.endings.length > 0 || def.quiz.enabled },
     { id: "design", label: "Choose a design", optional: true, done: seen.designed },
     { id: "publish", label: "Publish", optional: false, done: form.publishedVersion !== null },
     { id: "share", label: "Share the link", optional: false, done: seen.shared },

@@ -7,6 +7,7 @@ import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { FormField } from "@/features/forms/types"
+import { plainLabel } from "@/features/logic/piping"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { FieldControl } from "../fields/field-control"
@@ -56,6 +57,9 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
   const highlighted = useBuilder((s) => s.highlighted.includes(field.id))
   const conditional = useBuilder((s) => (s.def.logic ?? []).some((r) => r.targetFieldId === field.id))
   const meta = FIELD_REGISTRY[field.type]
+  // Strings, so the card only re-renders when an inserted answer's question is renamed.
+  const label = useBuilder((s) => plainLabel(s.def, field.label))
+  const description = useBuilder((s) => (field.description ? plainLabel(s.def, field.description) : undefined))
   const data: DragData = { kind: "field", fieldId: field.id, pageId }
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: field.id,
@@ -80,7 +84,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
         role={readOnly ? undefined : "button"}
         tabIndex={readOnly ? undefined : 0}
         aria-pressed={readOnly ? undefined : selected}
-        aria-label={readOnly ? undefined : `Edit ${field.label || meta.label}`}
+        aria-label={readOnly ? undefined : `Edit ${label || meta.label}`}
         onClick={() => !readOnly && store.getState().select(field.id)}
         onKeyDown={(e) => {
           if (!readOnly && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
@@ -104,7 +108,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
             type="button"
             {...attributes}
             {...listeners}
-            aria-label={`Drag to reorder ${field.label || meta.label}`}
+            aria-label={`Drag to reorder ${label || meta.label}`}
             onClick={(e) => e.stopPropagation()}
             className="absolute top-4 left-2 cursor-grab rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing"
           >
@@ -116,11 +120,11 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
           <div className="min-w-0 flex-1">
             {!isLayout && field.type !== "consent" && (
               <p id={labelId} className={cn("font-medium", !field.label.trim() && "text-muted-foreground italic")}>
-                {field.label.trim() || (field.type === "hidden" ? "Parameter name" : "Untitled question")}
+                {label.trim() || (field.type === "hidden" ? "Parameter name" : "Untitled question")}
                 {field.required && <span className="ml-0.5 text-destructive" aria-label="required">*</span>}
               </p>
             )}
-            {!isLayout && field.description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground">{field.description}</p>}
+            {!isLayout && description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground">{description}</p>}
           </div>
           {conditional && (
             <span className="inline-flex shrink-0 items-center rounded-md bg-brand/10 px-1.5 py-0.5 text-[11px] text-primary group-hover/card:hidden group-focus-within/card:hidden">
@@ -162,7 +166,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
 
         {/* Inert preview of the real control: identical to what respondents see. */}
         <div className="pointer-events-none" inert>
-          <FieldControl field={field} id={`answer-${field.id}`} disabled />
+          <FieldControl field={{ ...field, label, description }} id={`answer-${field.id}`} disabled />
         </div>
 
         {issues && (

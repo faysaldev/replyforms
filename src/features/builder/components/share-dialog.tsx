@@ -6,8 +6,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { FormDefinition } from "@/features/forms/types"
+import { LANGUAGE_NAMES } from "@/features/i18n/languages"
 import { useBuilderContext } from "../context"
+import { fieldTitle } from "../fields/registry"
+import { embedCode, linkFields, prefilledLink, type EmbedKind, type EmbedSide } from "../lib/share"
+import { useBuilder } from "../store"
+import { QrCode } from "./qr-code"
 
 function CopyField({ value, label, multiline = false }: { value: string; label: string; multiline?: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -33,25 +42,139 @@ function CopyField({ value, label, multiline = false }: { value: string; label: 
   )
 }
 
-/** Link, inline embed, popup embed and raw iframe snippets for the live form. */
+const EMBEDS: { value: EmbedKind; label: string; help: string }[] = [
+  { value: "inline", label: "In the page", help: "Paste where the form should appear. It resizes to fit its content." },
+  { value: "popup", label: "Popup", help: "A button that opens the form in the middle of the page. Any element can carry the attribute." },
+  { value: "panel", label: "Slide-in panel", help: "A button that slides the form in from the side." },
+  { value: "tab", label: "Side tab", help: "A tab that stays at the edge of the window and opens the form as a panel." },
+  { value: "page", label: "Full page", help: "The form fills the whole window. Use it on an otherwise empty page." },
+  { value: "iframe", label: "iframe only", help: "For site builders that don't allow scripts. It doesn't resize by itself." },
+]
+
+function EmbedPicker({ slug, title, origin }: { slug: string; title: string; origin: string }) {
+  const [kind, setKind] = useState<EmbedKind>("inline")
+  const [side, setSide] = useState<EmbedSide>("right")
+  const [labels, setLabels] = useState({ popup: "Open form", panel: "Open form", tab: "Feedback" })
+  const embed = EMBEDS.find((e) => e.value === kind)!
+  const labelled = kind === "popup" || kind === "panel" || kind === "tab" ? kind : null
+  return (
+    <div className="flex flex-col gap-4">
+      <RadioGroup value={kind} onValueChange={(v) => setKind(v as EmbedKind)} className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="How to show the form">
+        {EMBEDS.map((e) => (
+          <Label key={e.value} className="rounded-lg border px-3 py-2 font-normal has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5">
+            <RadioGroupItem value={e.value} /> {e.label}
+          </Label>
+        ))}
+      </RadioGroup>
+      <p className="text-sm text-muted-foreground">{embed.help}</p>
+      {labelled && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="embed-label">Button text</Label>
+            <Input id="embed-label" maxLength={60} value={labels[labelled]} onChange={(e) => setLabels({ ...labels, [labelled]: e.target.value })} />
+          </div>
+          {labelled !== "popup" && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="embed-side">Side</Label>
+              <Select value={side} onValueChange={(v) => setSide(v as EmbedSide)}>
+                <SelectTrigger id="embed-side" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="right">Right</SelectItem>
+                  <SelectItem value="left">Left</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
+      <CopyField value={embedCode(kind, { origin, slug, title, side, label: labelled ? labels[labelled] : "" })} label="Embed code" multiline />
+    </div>
+  )
+}
+
+const ANY = "any"
+
+/** Fills in answers and shows the link that carries them. */
+function PrefilledLink({ link, def }: { link: string; def: FormDefinition }) {
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [language, setLanguage] = useState(ANY)
+  const fields = linkFields(def)
+  const offered = [def.languages.default, ...def.languages.others]
+  const set = (id: string, value: string) => setValues((v) => ({ ...v, [id]: value }))
+  if (fields.length === 0 && offered.length === 1) {
+    return <p className="text-sm text-muted-foreground">To fill in answers from the link, give a question a “Link name” in its settings or add a hidden field.</p>
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">Fill in what you already know. The answers travel in the link, so don&apos;t put anything secret in it.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {offered.length > 1 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="link-language">Language</Label>
+            <Select value={language} onValueChange={setLanguage}>
+              <SelectTrigger id="link-language" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>The respondent&apos;s own</SelectItem>
+                {offered.map((l) => (
+                  <SelectItem key={l} value={l}>
+                    {LANGUAGE_NAMES[l].english}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {fields.map((f) => {
+          const one = f.type === "single_choice" || f.type === "dropdown"
+          return (
+            <div key={f.id} className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={`link-${f.id}`} className="truncate">
+                {f.type === "hidden" ? `${f.label} (hidden)` : fieldTitle(f, def)}
+              </Label>
+              {one ? (
+                <Select value={values[f.id] || ANY} onValueChange={(v) => set(f.id, v === ANY ? "" : v)}>
+                  <SelectTrigger id={`link-${f.id}`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>Not filled in</SelectItem>
+                    {f.options?.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input id={`link-${f.id}`} value={values[f.id] ?? ""} onChange={(e) => set(f.id, e.target.value)} placeholder={f.options ? "Separate choices with commas" : undefined} />
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <CopyField value={prefilledLink(link, def, values, language === ANY ? undefined : language)} label="Prefilled link" multiline />
+    </div>
+  )
+}
+
+/** Link, QR code, prefilled link and embed snippets for the live form. */
 export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { form } = useBuilderContext()
+  const def = useBuilder((s) => s.def)
   const origin = typeof window === "undefined" ? "" : window.location.origin
   const link = `${origin}/f/${form.slug}`
   const live = form.status === "PUBLISHED"
-  const hidden = Object.values(form.schema.fields).filter((f) => f.type === "hidden" && f.label)
-  const exampleLink = hidden.length ? `${link}?${hidden.map((f) => `${f.label}=…`).join("&")}` : null
-
-  const inline = `<div data-replyforms="${form.slug}" data-title="${form.title.replace(/"/g, "&quot;")}"></div>\n<script async src="${origin}/embed.js"></script>`
-  const popup = `<button data-replyforms-popup="${form.slug}">Open form</button>\n<script async src="${origin}/embed.js"></script>`
-  const iframe = `<iframe src="${origin}/embed/${form.slug}" title="${form.title.replace(/"/g, "&quot;")}" style="width:100%;min-height:600px;border:0" loading="lazy"></iframe>`
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Share “{form.title}”</DialogTitle>
-          <DialogDescription>Anyone with the link can respond. Embeds stay in sync with what you publish.</DialogDescription>
+          <DialogDescription>{form.hasPassword ? "Anyone with the link and the password can respond." : "Anyone with the link can respond."} Embeds stay in sync with what you publish.</DialogDescription>
         </DialogHeader>
         {!live && (
           <Alert>
@@ -64,9 +187,9 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <Tabs defaultValue="link">
           <TabsList>
             <TabsTrigger value="link">Link</TabsTrigger>
-            <TabsTrigger value="inline">Embed</TabsTrigger>
-            <TabsTrigger value="popup">Popup</TabsTrigger>
-            <TabsTrigger value="iframe">iframe</TabsTrigger>
+            <TabsTrigger value="qr">QR code</TabsTrigger>
+            <TabsTrigger value="prefill">Prefilled link</TabsTrigger>
+            <TabsTrigger value="embed">Embed</TabsTrigger>
           </TabsList>
           <TabsContent value="link" className="mt-4 flex flex-col gap-4">
             <CopyField value={link} label="Link" />
@@ -75,23 +198,15 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                 Open the live form <ExternalLinkIcon />
               </a>
             </Button>
-            {exampleLink && (
-              <p className="text-xs text-muted-foreground">
-                Hidden fields are filled from the link, e.g. <code className="break-all">{exampleLink}</code>
-              </p>
-            )}
           </TabsContent>
-          <TabsContent value="inline" className="mt-4">
-            <p className="mb-3 text-sm text-muted-foreground">Paste where the form should appear. It resizes to fit its content.</p>
-            <CopyField value={inline} label="Embed code" multiline />
+          <TabsContent value="qr" className="mt-4">
+            <QrCode link={link} name={form.title} />
           </TabsContent>
-          <TabsContent value="popup" className="mt-4">
-            <p className="mb-3 text-sm text-muted-foreground">Any element with this attribute opens the form in a popup.</p>
-            <CopyField value={popup} label="Popup code" multiline />
+          <TabsContent value="prefill" className="mt-4">
+            <PrefilledLink link={link} def={def} />
           </TabsContent>
-          <TabsContent value="iframe" className="mt-4">
-            <p className="mb-3 text-sm text-muted-foreground">For site builders that only accept an iframe (no auto-resize).</p>
-            <CopyField value={iframe} label="iframe code" multiline />
+          <TabsContent value="embed" className="mt-4">
+            <EmbedPicker slug={form.slug} title={form.title} origin={origin} />
           </TabsContent>
         </Tabs>
       </DialogContent>

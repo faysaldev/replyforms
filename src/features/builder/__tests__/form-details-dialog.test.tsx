@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { Form } from "@/features/forms/types"
 import { FormDetailsDialog } from "../components/form-details-dialog"
 import { BuilderContext } from "../context"
@@ -22,8 +23,9 @@ const form = {
   title: "My form",
   type: "Other",
   description: "",
-  settings: { notifyOnSubmit: true, savePartials: false, autoresponder: { enabled: false, subject: "Thanks", message: "Hi", includeAnswers: false } },
-  schema: { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] },
+  settings: { notifyOnSubmit: true, savePartials: false, autoresponder: { enabled: false, subject: "Thanks", message: "Hi", includeAnswers: false }, access: { onePerPerson: false }, verifyEmail: { enabled: false }, allowResume: false, share: { imageFileId: null, noIndex: false } },
+  hasPassword: false,
+  schema: emptyDefinition("p1"),
 } as unknown as Form
 
 function open() {

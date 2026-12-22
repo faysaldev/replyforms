@@ -10,37 +10,55 @@ import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import type { FormDefinition, FormField } from "@/features/forms/types"
+import { useI18n } from "@/features/i18n/context"
 import { computeLogic, isEmptyAnswer, nextPageIndex } from "@/features/logic/engine"
+import { pipe } from "@/features/logic/piping"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import { scrollBehavior } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
+import { answerLookup, pipeField } from "./lookup"
 import { progressPercent } from "./progress"
+import { QuizSummary, type QuizReceipt } from "./quiz-summary"
+import { questionSteps, stepIndex, stepKey, type Place } from "./steps"
 import type { FileItem } from "./upload-context"
 
 export interface ThankYou {
   title?: string | null
   message?: string | null
+  /** Where the respondent is being sent. */
+  redirectUrl?: string | null
+  quiz?: QuizReceipt | null
 }
+
+/** Thrown by onSubmit when the respondent backed out: nothing went wrong, so nothing is shown. */
+export class SubmitCancelled extends Error {}
 
 interface FormRendererProps {
   title: string
   description?: string | null
+  /** In the respondent's language (see localizeDefinition). */
   definition: FormDefinition
+  /** focus: one question at a time, on the same pages and logic. */
+  layout?: "classic" | "focus"
   /** Preview: validates like the real form but saves nothing (file questions can't be answered). */
   preview?: boolean
   submitLabel?: string | null
   thankYou?: ThankYou
   /** Rendered above the submit button on the last page (honeypot, bot challenge). */
   beforeSubmit?: ReactNode
+  /** Rendered under the buttons on every page (save for later). */
+  afterActions?: ReactNode
+  /** Something in `beforeSubmit` is asking a question of its own. */
+  hideActions?: boolean
   /** Values that exist outside the inputs (hidden fields from the URL): visible to logic. */
   extraAnswers?: Answers
-  /** Restore previously typed answers (e.g. a saved draft). */
+  /** Values to start with (questions filled from the link). Restored answers win. */
   initialValues?: Answers
   /** Every value change (drafts, partial saves). */
   onValuesChange?: (values: Answers) => void
-  /** Returns answers saved in this browser, restored after mount (keeps SSR markup stable). */
-  loadDraft?: () => Answers | null
+  /** Returns answers saved earlier, restored after mount (keeps SSR markup stable). */
+  loadDraft?: () => Answers | null | Promise<Answers | null>
   /** Answers are currently kept in this browser: tells the respondent so. */
   draftSaved?: boolean
   /** "Start over" was confirmed. */
@@ -60,8 +78,35 @@ export function toApiAnswers(definition: FormDefinition, values: Answers, hidden
   return out
 }
 
-/** What respondents see. Classic layout, one page at a time, validated per page. */
-export function FormRenderer({ title, description, definition, preview = false, submitLabel, thankYou, beforeSubmit, extraAnswers, initialValues, onValuesChange, loadDraft, draftSaved = false, onDiscardDraft, onAnswer, onSubmit }: FormRendererProps) {
+/** Made of several inputs: leaving one of them isn't finishing the question, so these wait for Next. */
+const CHECKED_ON_NEXT = new Set<FormField["type"]>(["multi_choice", "multi_select", "picture_choice", "file_upload", "ranking", "matrix", "product_list", "signature"])
+/** One click answers these completely, so the one-question layout moves on by itself. */
+const ONE_CLICK = new Set<FormField["type"]>(["single_choice", "rating", "scale", "nps"])
+const FOCUSABLE = "input:not([tabindex='-1']), textarea, [role=combobox], [role=radio], button"
+
+/** What respondents see: a page (or one question) at a time, validated before moving on. */
+export function FormRenderer({
+  title,
+  description,
+  definition,
+  layout = "classic",
+  preview = false,
+  submitLabel,
+  thankYou,
+  beforeSubmit,
+  afterActions,
+  hideActions = false,
+  extraAnswers,
+  initialValues,
+  onValuesChange,
+  loadDraft,
+  draftSaved = false,
+  onDiscardDraft,
+  onAnswer,
+  onSubmit,
+}: FormRendererProps) {
+  const { m } = useI18n()
+  const focused = layout === "focus"
   /** Questions per page, in order (hidden-type fields never render). */
   const pages = useMemo(
     () => definition.pages.map((p) => p.fieldIds.map((id) => definition.fields[id]).filter((f): f is FormField => !!f && f.type !== "hidden")),
@@ -83,20 +128,17 @@ export function FormRenderer({ title, description, definition, preview = false, 
     (values, context, options) => {
       const state = computeLogic(definition, { ...extraAnswers, ...values })
       const fields = allFields.filter((f) => state.visible.has(f.id)).map((f) => ({ ...f, required: state.required.has(f.id) }))
-      return zodResolver(answersSchema(fields, { filesOptional: preview }))(values, context, options as never)
+      return zodResolver(answersSchema(fields, { filesOptional: preview, messages: m }))(values, context, options as never)
     },
-    [definition, allFields, extraAnswers, preview],
+    [definition, allFields, extraAnswers, preview, m],
   )
 
   // Nothing is checked until Next or Submit, except what someone has actually typed (checkAnswer).
   const form = useForm<FieldValues>({ resolver, defaultValues: defaults, mode: "onSubmit" })
 
-  /**
-   * After leaving a question: check what was typed, but don't nag about one left empty.
-   * Multi-select questions lose focus between two options, so those wait for Next.
-   */
+  /** After leaving a question: check what was typed, but don't nag about one left empty. */
   const checkAnswer = (field: FormField) => {
-    if (field.type === "multi_choice" || field.type === "multi_select" || field.type === "file_upload") return
+    if (CHECKED_ON_NEXT.has(field.type)) return
     if (!isEmptyAnswer(form.getValues(field.id))) void form.trigger(field.id)
   }
   /** Once a question shows an error, it updates as the answer is corrected. */
@@ -104,27 +146,41 @@ export function FormRenderer({ title, description, definition, preview = false, 
     if (isEmptyAnswer(form.getValues(field.id))) form.clearErrors(field.id)
     else void form.trigger(field.id)
   }
+  // Errors already on screen follow a change of language.
+  const language = useRef(m)
+  useEffect(() => {
+    if (language.current === m) return
+    language.current = m
+    const wrong = Object.keys(form.formState.errors)
+    if (wrong.length) void form.trigger(wrong)
+  }, [m, form])
+
   const values = useWatch({ control: form.control })
   const logic = useMemo(() => computeLogic(definition, { ...extraAnswers, ...values }), [definition, extraAnswers, values])
+  const lookup = useMemo(() => answerLookup(title, definition, logic.effective, logic.variables), [title, definition, logic])
 
-  /** Visited pages (indexes), so Back retraces jumps instead of walking every page. */
-  const [history, setHistory] = useState<number[]>([0])
-  const pageIndex = history.at(-1)!
+  /** Visited steps, so Back retraces jumps instead of walking every page. */
+  const [history, setHistory] = useState<Place[]>([{ page: 0 }])
+  const place = history.at(-1)!
+  const pageIndex = place.page
   /** Which way the last page change went; null until there is one (the first page appears at once). */
   const [direction, setDirection] = useState<"forward" | "back" | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [done, setDone] = useState<ThankYou | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
+  const stepBox = useRef<HTMLDivElement>(null)
 
   const [restored, setRestored] = useState(false)
   const draftLoader = useRef(loadDraft)
   useEffect(() => {
-    const draft = draftLoader.current?.()
-    if (draft && Object.keys(draft).length > 0) {
+    const load = draftLoader.current
+    draftLoader.current = undefined // once: a change of language must not bring old answers back
+    void Promise.resolve(load?.()).then((draft) => {
+      if (!draft || Object.keys(draft).length === 0) return
       form.reset({ ...defaults, ...draft })
-      setRestored(true) // one-time restore after hydration
-    }
+      setRestored(true)
+    })
   }, [form, defaults])
 
   const valuesRef = useRef(onValuesChange)
@@ -143,19 +199,33 @@ export function FormRenderer({ title, description, definition, preview = false, 
       form.subscribe({
         formState: { values: true },
         callback: ({ values, name }) => {
-          const v = name ? (values as Record<string, unknown>)[name] : undefined
-          if (name && v !== undefined && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0)) answerRef.current?.(name)
+          if (name && !isEmptyAnswer((values as Record<string, unknown>)[name])) answerRef.current?.(name)
         },
       }),
     [form],
   )
 
-  const pageId = definition.pages[pageIndex]?.id
-  const onPath = pageId !== undefined && logic.path.includes(pageId)
-  const page = (pages[pageIndex] ?? []).filter((f) => !onPath || logic.visible.has(f.id))
-  const following = nextPageIndex(definition, logic.effective, pageIndex)
+  /** The steps of a page as things stand: everything visible at once, or one question each. */
+  const stepsOf = (index: number): FormField[][] => {
+    const id = definition.pages[index]?.id
+    const onPath = id !== undefined && logic.path.includes(id)
+    const shown = (pages[index] ?? []).filter((f) => !onPath || logic.visible.has(f.id))
+    return focused ? questionSteps(shown) : [shown]
+  }
+  const steps = stepsOf(pageIndex)
+  const at = stepIndex(steps, place.question)
+  const step = steps[at] ?? []
+  const following = ((): Place | "end" => {
+    if (at + 1 < steps.length) return { page: pageIndex, question: stepKey(steps[at + 1]!) }
+    let page = nextPageIndex(definition, logic.scope, pageIndex)
+    // One question at a time: a page with nothing to ask isn't a step.
+    while (focused && page !== "end" && stepsOf(page).length === 0) page = nextPageIndex(definition, logic.scope, page)
+    return page === "end" ? "end" : { page }
+  })()
   const isLast = following === "end"
-  const progress = progressPercent(pageIndex, definition.pages.length)
+  const progress = progressPercent(pageIndex + at / Math.max(1, steps.length), definition.pages.length, focused)
+  const showProgress = definition.pages.length > 1 || (focused && (steps.length > 1 || history.length > 1))
+  const isStart = history.length === 1
 
   const scrollTop = () => top.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() })
   const back = () => {
@@ -165,17 +235,39 @@ export function FormRenderer({ title, description, definition, preview = false, 
   }
 
   const next = async () => {
-    const names = page.filter(collectsAnswer).map((f) => f.id)
+    const names = step.filter(collectsAnswer).map((f) => f.id)
     if (!(await form.trigger(names, { shouldFocus: true })) || following === "end") return
     setDirection("forward")
     setHistory((h) => [...h, following])
     scrollTop()
   }
 
-  /** Jumps to the page that holds a question (server errors), keeping history sensible. */
-  const goTo = (index: number) => {
-    setDirection(index < pageIndex ? "back" : "forward")
-    setHistory((h) => (h.includes(index) ? h.slice(0, h.indexOf(index) + 1) : [...h, index]))
+  // One question at a time: the cursor is ready in the next question.
+  const placeKey = `${pageIndex}:${place.question ?? ""}`
+  useEffect(() => {
+    if (focused && direction) stepBox.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
+  }, [focused, direction, placeKey])
+
+  /** Only after a click or tap: with the keyboard, arrowing through options passes over the ones in between. */
+  const byPointer = useRef(false)
+  const nextRef = useRef(next)
+  useEffect(() => {
+    nextRef.current = next
+  })
+  const advance = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(advance.current), [placeKey])
+  const autoAdvance = (field: FormField) => {
+    if (!focused || !ONE_CLICK.has(field.type) || !byPointer.current) return
+    clearTimeout(advance.current)
+    advance.current = setTimeout(() => void nextRef.current(), 350)
+  }
+
+  /** Jumps to the step that holds a question (server errors), keeping history sensible. */
+  const goTo = (page: number, question: string) => {
+    const target: Place = { page, question: focused ? question : undefined }
+    const visited = history.findIndex((h) => h.page === page && (!focused || stepIndex(stepsOf(page), h.question) === stepIndex(stepsOf(page), question)))
+    setDirection(page < pageIndex ? "back" : "forward")
+    setHistory((h) => (visited >= 0 ? h.slice(0, visited + 1) : [...h, target]))
     scrollTop()
   }
 
@@ -183,13 +275,14 @@ export function FormRenderer({ title, description, definition, preview = false, 
   const showServerErrors = (error: ApiError) => {
     const issues = error.fieldIssues.filter((i) => i.path.startsWith("answers."))
     if (issues.length === 0) return false
-    let firstPage = pages.length
-    for (const issue of issues) {
-      const id = issue.path.split(".")[1]!
-      form.setError(id, { type: "server", message: issue.message })
-      firstPage = Math.min(firstPage, pages.findIndex((p) => p.some((f) => f.id === id)))
-    }
-    if (firstPage >= 0 && firstPage < pages.length) goTo(firstPage)
+    const ids = issues.map((i) => i.path.split(".")[1]!)
+    issues.forEach((issue, i) => form.setError(ids[i]!, { type: "server", message: issue.message }))
+    const first = allFields.find((f) => ids.includes(f.id))
+    if (!first) return false
+    goTo(
+      pages.findIndex((p) => p.includes(first)),
+      first.id,
+    )
     return true
   }
 
@@ -198,32 +291,34 @@ export function FormRenderer({ title, description, definition, preview = false, 
       setFormError(null)
       try {
         // Only what the respondent was actually asked is sent (the server enforces the same).
-      const state = computeLogic(definition, { ...extraAnswers, ...answers })
-      const asked = Object.fromEntries(Object.entries(answers).filter(([id]) => state.visible.has(id)))
-      const result = await onSubmit?.(asked)
+        const state = computeLogic(definition, { ...extraAnswers, ...answers })
+        const asked = Object.fromEntries(Object.entries(answers).filter(([id]) => state.visible.has(id)))
+        const result = await onSubmit?.(asked)
         setDone(result ?? thankYou ?? {})
       } catch (error) {
-        if (error instanceof ApiError && showServerErrors(error)) return
-        setFormError(errorMessage(error))
+        if (error instanceof SubmitCancelled || (error instanceof ApiError && showServerErrors(error))) return
+        setFormError(error instanceof ApiError ? errorMessage(error) : m.genericError)
       }
     })(event)
+
+  const restart = () => {
+    form.reset(defaults)
+    setHistory([{ page: 0 }])
+    setDirection(null)
+    setDone(null)
+  }
 
   if (done) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center" role="status">
         <CircleCheckIcon className="size-10 text-emerald-600 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in-0 motion-safe:zoom-in-50" />
-        <h2 className="text-xl font-semibold">{done.title || "Thanks for your response!"}</h2>
-        {done.message && <p className="max-w-md whitespace-pre-line text-muted-foreground">{done.message}</p>}
+        <h2 className="rf-title text-xl font-semibold break-words">{done.title || m.thanks}</h2>
+        {done.message && <p className="max-w-md break-words whitespace-pre-line text-muted-foreground"><bdi>{done.message}</bdi></p>}
+        {done.quiz && <QuizSummary quiz={done.quiz} />}
+        {preview && done.redirectUrl && <p className="max-w-md text-sm break-all text-muted-foreground">Respondents then go to {done.redirectUrl}</p>}
         {preview && <p className="text-sm text-muted-foreground">This was a preview, so nothing was saved.</p>}
         {preview && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              form.reset(defaults)
-              setHistory([0])
-              setDone(null)
-            }}
-          >
+          <Button variant="outline" onClick={restart}>
             Start again
           </Button>
         )}
@@ -233,48 +328,58 @@ export function FormRenderer({ title, description, definition, preview = false, 
 
   const submitting = form.formState.isSubmitting
   const startOver = () => {
-    form.reset(defaults)
-    setHistory([0])
-    setDirection(null)
+    restart()
     setRestored(false)
     setConfirmReset(false)
     onDiscardDraft?.()
   }
 
   return (
-    <form onSubmit={(e) => (isLast ? void submit(e) : (e.preventDefault(), void next()))} noValidate className="flex flex-col gap-8">
+    <form
+      onSubmit={(e) => (isLast ? void submit(e) : (e.preventDefault(), void next()))}
+      onPointerDown={() => {
+        byPointer.current = true
+      }}
+      onKeyDown={() => {
+        byPointer.current = false
+      }}
+      noValidate
+      className={cn("flex flex-col gap-8", focused && "min-h-[min(60svh,32rem)]")}
+    >
       <div ref={top} className="scroll-mt-6 space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="whitespace-pre-line text-muted-foreground">{description}</p>}
-        {definition.pages.length > 1 && (
+        {/* One question at a time: the title introduces the form, then makes room for the questions. */}
+        <h1 className={cn("rf-title break-words", focused && !isStart ? "text-sm font-medium text-muted-foreground" : "text-2xl font-semibold tracking-tight")}>{pipe(title, lookup)}</h1>
+        {description && (!focused || isStart) && <p className="rf-description break-words whitespace-pre-line text-muted-foreground">{pipe(description, lookup)}</p>}
+        {showProgress && (
           <div className="flex items-center gap-3 pt-2">
-            <Progress value={progress} className="h-1.5" aria-label="Progress" />
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {progress}%
-            </span>
+            <Progress value={progress} className="h-1.5" aria-label={m.progress} />
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{progress}%</span>
           </div>
         )}
       </div>
 
       {restored && (
         <p className="-mt-4 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
-          We restored the answers you started earlier.
+          {m.restored}
         </p>
       )}
 
       <div
-        key={pageIndex}
+        key={placeKey}
+        ref={stepBox}
         className={cn(
           "flex flex-col gap-8",
+          focused && "flex-1 justify-center",
           direction && "motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0",
           direction === "forward" && "motion-safe:slide-in-from-right-4",
           direction === "back" && "motion-safe:slide-in-from-left-4",
         )}
       >
-        {page.length === 0 && <p className="text-sm text-muted-foreground">This page has no questions.</p>}
+        {step.length === 0 && <p className="text-sm text-muted-foreground">{m.emptyPage}</p>}
 
-        {page.map((field) =>
-          collectsAnswer(field) ? (
+        {step.map((original) => {
+          const field = pipeField(original, lookup)
+          return collectsAnswer(field) ? (
             <Controller
               key={field.id}
               control={form.control}
@@ -282,22 +387,34 @@ export function FormRenderer({ title, description, definition, preview = false, 
               render={({ field: rhf, fieldState }) => {
                 const id = `answer-${field.id}`
                 return (
-                  <div className="flex flex-col gap-2" data-invalid={fieldState.invalid || undefined}>
+                  <div className="rf-question flex flex-col gap-2" data-invalid={fieldState.invalid || undefined} data-type={field.type}>
                     {field.type !== "consent" && (
-                      <label id={`${id}-label`} htmlFor={id} className="font-medium">
-                        {field.label}
-                        {logic.required.has(field.id) && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+                      <label id={`${id}-label`} htmlFor={id} className={cn("rf-label font-medium break-words", focused && "text-xl")}>
+                        <bdi>{field.label}</bdi>
+                        {logic.required.has(field.id) && (
+                          <span className="ms-0.5 text-destructive" aria-hidden>
+                            *
+                          </span>
+                        )}
                       </label>
                     )}
-                    {field.description && <p className="-mt-1 whitespace-pre-line text-sm text-muted-foreground">{field.description}</p>}
-                    <FieldControl field={field} id={id} value={rhf.value} onChange={(value) => {
+                    {field.description && <p className="-mt-1 text-sm break-words whitespace-pre-line text-muted-foreground"><bdi>{field.description}</bdi></p>}
+                    <FieldControl
+                      field={field}
+                      id={id}
+                      value={rhf.value}
+                      onChange={(value) => {
                         rhf.onChange(value)
                         if (fieldState.invalid) recheckAnswer(field)
+                        autoAdvance(field)
                       }}
                       onBlur={() => {
                         rhf.onBlur()
                         checkAnswer(field)
-                      }} invalid={fieldState.invalid} controlRef={rhf.ref} />
+                      }}
+                      invalid={fieldState.invalid}
+                      controlRef={rhf.ref}
+                    />
                     {field.type === "file_upload" && preview && <p className="text-xs text-muted-foreground">Uploads work on the published form.</p>}
                     {fieldState.error?.message && (
                       <p role="alert" className="text-sm text-destructive">
@@ -310,8 +427,8 @@ export function FormRenderer({ title, description, definition, preview = false, 
             />
           ) : (
             <FieldBlock key={field.id} field={field} />
-          ),
-        )}
+          )
+        })}
       </div>
 
       {isLast && beforeSubmit}
@@ -323,35 +440,42 @@ export function FormRenderer({ title, description, definition, preview = false, 
         </Alert>
       )}
 
-      <div className={cn("flex gap-2", history.length > 1 ? "justify-between" : "justify-end")}>
-        {history.length > 1 && (
-          <Button type="button" variant="outline" onClick={back} disabled={submitting}>
-            Back
+      {!hideActions && (
+        <div className={cn("flex gap-2", history.length > 1 ? "justify-between" : "justify-end")}>
+          {history.length > 1 && (
+            <Button type="button" variant="outline" onClick={back} disabled={submitting}>
+              {m.back}
+            </Button>
+          )}
+          <Button type="submit" disabled={submitting} className="rf-button min-w-28">
+            {submitting && <Spinner data-icon="inline-start" />}
+            {isLast ? submitLabel || m.submit : m.next}
           </Button>
-        )}
-        <Button type="submit" disabled={submitting} className="min-w-28">
-          {submitting && <Spinner data-icon="inline-start" />}
-          {isLast ? submitLabel || "Submit" : "Next"}
-        </Button>
-      </div>
+        </div>
+      )}
+
+      {!hideActions && afterActions}
 
       {draftSaved && (
         <p className="-mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {confirmReset ? (
             <>
-              <span role="status">Clear every answer?</span>
+              <span role="status">{m.clearAll}</span>
               <button type="button" className="py-1 font-medium text-destructive underline underline-offset-4" onClick={startOver}>
-                Yes, clear them
+                {m.yesClear}
               </button>
               <button type="button" autoFocus className="py-1 font-medium text-foreground underline underline-offset-4" onClick={() => setConfirmReset(false)}>
-                Keep my answers
+                {m.keep}
               </button>
             </>
           ) : (
             <>
-              <span>Saved on this device{allFields.some((f) => f.type === "file_upload") && " (except files)"}</span>
+              <span>
+                {m.savedHere}
+                {allFields.some((f) => f.type === "file_upload") && ` ${m.exceptFiles}`}
+              </span>
               <button type="button" className="py-1 font-medium text-foreground underline underline-offset-4" onClick={() => setConfirmReset(true)}>
-                Start over
+                {m.startOver}
               </button>
             </>
           )}

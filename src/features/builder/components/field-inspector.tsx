@@ -1,7 +1,7 @@
 "use client"
 
 import { CopyIcon, Trash2Icon, XIcon } from "lucide-react"
-import { useId, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -9,14 +9,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import type { FieldValidation, FormField, LeadMapping } from "@/features/forms/types"
+import { pipingIssue } from "@/features/logic/piping"
 import { useBuilderContext } from "../context"
-import { CHOICE_TYPES, FIELD_REGISTRY, LEAD_MAPPABLE, PLACEHOLDER_TYPES, TEXT_TYPES } from "../fields/registry"
-import { duplicateField, removeField, updateField } from "../lib/definition"
+import { CHOICE_TYPES, CURRENCIES, FIELD_REGISTRY, GRADABLE_TYPES, LEAD_MAPPABLE, PLACEHOLDER_TYPES, PREFILLABLE_TYPES, TEXT_TYPES } from "../fields/registry"
+import { duplicateField, orderedFields, removeField, updateField } from "../lib/definition"
 import { useBuilder, useBuilderStoreApi } from "../store"
 import { OptionsEditor } from "./options-editor"
+import { TokenTextarea, textTokens } from "./token-input"
 
-const CURRENCIES = ["USD", "EUR", "GBP", "INR", "BDT", "CAD", "AUD", "JPY", "AED", "SGD"]
+/** Options that can carry points for calculations (product lists always have a price). */
+const SCORABLE = new Set<FormField["type"]>(["single_choice", "multi_choice", "dropdown", "multi_select", "picture_choice", "matrix"])
+const OPTION_NOUN: Partial<Record<FormField["type"], string>> = { matrix: "column", product_list: "product" }
+const LINK_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
 const LEAD_LABEL: Record<LeadMapping, string> = { name: "Name", email: "Email", phone: "Phone", company: "Company" }
 
 function Row({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode }) {
@@ -82,11 +88,76 @@ const cleanValidation = (v: FieldValidation): FieldValidation | undefined => {
   return entries.length ? (Object.fromEntries(entries) as FieldValidation) : undefined
 }
 
+/** Right answer, points and feedback of one quiz question. */
+function QuizSettings({ field, onChange, disabled }: { field: FormField; onChange: (quiz: FormField["quiz"], key: string) => void; disabled?: boolean }) {
+  const id = useId()
+  const quiz = field.quiz ?? { points: 1, correct: [] }
+  const set = (patch: Partial<typeof quiz>, key: string) => onChange({ ...quiz, ...patch }, key)
+  const several = field.type === "multi_choice" || field.type === "multi_select" || (field.type === "picture_choice" && field.multiple)
+
+  return (
+    <section aria-label="Quiz" className="flex flex-col gap-4 rounded-lg border bg-muted/40 p-3">
+      <Row
+        label={several ? "Right answers" : "Right answer"}
+        htmlFor={field.options ? undefined : id}
+        hint={several ? "People must pick exactly these." : field.type === "short_text" ? "One per line if several spellings are fine. Capital letters don't matter." : undefined}
+      >
+        {field.options ? (
+          <div className="flex flex-col gap-1.5">
+            {field.options.map((o) => (
+              <label key={o.id} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  disabled={disabled}
+                  checked={quiz.correct.includes(o.id)}
+                  onCheckedChange={(on) => set({ correct: on ? (several ? [...quiz.correct, o.id] : [o.id]) : quiz.correct.filter((x) => x !== o.id) }, "correct")}
+                />
+                <span className="min-w-0 break-words">{o.label || "Empty option"}</span>
+              </label>
+            ))}
+          </div>
+        ) : field.type === "number" ? (
+          <Input id={id} type="number" step="any" className="h-8" value={quiz.correct[0] ?? ""} onChange={(e) => set({ correct: e.target.value === "" ? [] : [e.target.value] }, "correct")} />
+        ) : (
+          <AnswerLines id={id} key={field.id} value={quiz.correct} onChange={(correct) => set({ correct }, "correct")} />
+        )}
+      </Row>
+      <Row label="Points">
+        <NumberInput label="Points" min={0} max={1000} value={quiz.points} onChange={(points) => set({ points: Math.max(0, points ?? 0) }, "points")} />
+      </Row>
+      <Row label="Feedback when right">
+        <Textarea aria-label="Feedback when right" rows={1} maxLength={1000} value={quiz.feedbackCorrect ?? ""} onChange={(e) => set({ feedbackCorrect: e.target.value || undefined }, "right")} placeholder="Optional" />
+      </Row>
+      <Row label="Feedback when wrong">
+        <Textarea aria-label="Feedback when wrong" rows={1} maxLength={1000} value={quiz.feedbackWrong ?? ""} onChange={(e) => set({ feedbackWrong: e.target.value || undefined }, "wrong")} placeholder="Optional" />
+      </Row>
+    </section>
+  )
+}
+
+/** Keeps the text as typed (an empty last line while typing) and reports the filled lines. */
+function AnswerLines({ id, value, onChange }: { id: string; value: string[]; onChange: (lines: string[]) => void }) {
+  const [text, setText] = useState(value.join("\n"))
+  return (
+    <Textarea
+      id={id}
+      rows={2}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value)
+        onChange(e.target.value.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 20))
+      }}
+    />
+  )
+}
+
 export function FieldInspector({ onClose }: { onClose?: () => void }) {
   const store = useBuilderStoreApi()
-  const { readOnly } = useBuilderContext()
+  const { form, readOnly } = useBuilderContext()
+  const def = useBuilder((s) => s.def)
+  /** Questions whose points column was switched on here. */
+  const [scored, setScored] = useState<ReadonlySet<string>>(new Set())
   const field = useBuilder((s) => (s.selectedId ? s.def.fields[s.selectedId] : undefined))
-  const ids = { label: useId(), description: useId(), placeholder: useId(), currency: useId(), lead: useId(), files: useId(), stars: useId() }
+  const ids = { label: useId(), description: useId(), placeholder: useId(), currency: useId(), lead: useId(), files: useId(), stars: useId(), low: useId(), high: useId(), prefill: useId() }
 
   if (!field) {
     return <p className="p-6 text-center text-sm text-muted-foreground">Select a field on the canvas to edit its settings.</p>
@@ -98,6 +169,10 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
     store.getState().apply((d) => updateField(d, field.id, patch), { coalesceKey: `${field.id}.${key}`, touches: field.id })
   const setV = (patch: FieldValidation, key: string) => set({ validation: cleanValidation({ ...v, ...patch }) }, `validation.${key}`)
   const mappings = (Object.keys(LEAD_MAPPABLE) as LeadMapping[]).filter((m) => LEAD_MAPPABLE[m].includes(field.type))
+
+  const tokens = textTokens(def, { before: field.id })
+  const textIssue = pipingIssue(def, field, orderedFields(def).map((f) => f.id))
+  const hasPoints = scored.has(field.id) || (field.options ?? []).some((o) => o.value !== undefined)
 
   const labelText = field.type === "heading" ? "Heading text" : field.type === "hidden" ? "Parameter name" : field.type === "consent" ? "Checkbox text" : "Question"
 
@@ -120,21 +195,34 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
             htmlFor={ids.label}
             hint={field.type === "hidden" ? <>Filled from the link, e.g. <code>?{field.label || "utm_source"}=newsletter</code></> : undefined}
           >
-            <Textarea id={ids.label} rows={2} value={field.label} maxLength={500} onChange={(e) => set({ label: e.target.value }, "label")} placeholder={field.type === "hidden" ? "utm_source" : "Type your question"} />
+            {field.type === "hidden" ? (
+              <Input id={ids.label} className="h-8" value={field.label} maxLength={64} onChange={(e) => set({ label: e.target.value }, "label")} placeholder="utm_source" />
+            ) : (
+              <TokenTextarea id={ids.label} def={def} tokens={tokens} rows={2} value={field.label} maxLength={500} disabled={readOnly} onChange={(label) => set({ label }, "label")} placeholder="Type your question" />
+            )}
           </Row>
         )}
 
         {field.type !== "divider" && field.type !== "hidden" && (
           <Row label={field.type === "text_block" ? "Text" : "Description"} htmlFor={ids.description}>
-            <Textarea
+            <TokenTextarea
+              def={def}
+              tokens={tokens}
+              disabled={readOnly}
               id={ids.description}
               rows={field.type === "text_block" ? 5 : 2}
               value={field.description ?? ""}
               maxLength={5000}
-              onChange={(e) => set({ description: e.target.value || undefined }, "description")}
+              onChange={(text) => set({ description: text || undefined }, "description")}
               placeholder={field.type === "text_block" ? "Write something for respondents" : "Optional help text"}
             />
           </Row>
+        )}
+
+        {textIssue && (
+          <p role="status" className="-mt-3 text-sm text-amber-700 dark:text-amber-300">
+            {textIssue}
+          </p>
         )}
 
         {PLACEHOLDER_TYPES.has(field.type) && (
@@ -150,13 +238,44 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
         {CHOICE_TYPES.has(field.type) && (
           <>
             <Separator />
-            <Row label="Options">
-              <OptionsEditor options={field.options ?? []} disabled={readOnly} onChange={(options, key) => set({ options }, key ?? "options")} />
+            {field.type === "matrix" && (
+              <Row label="Rows">
+                <OptionsEditor noun="row" max={50} options={field.rows ?? []} disabled={readOnly} onChange={(rows, key) => set({ rows: rows.map(({ id, label }) => ({ id, label })) }, key ?? "rows")} />
+              </Row>
+            )}
+            <Row label={field.type === "matrix" ? "Columns" : field.type === "product_list" ? "Products" : "Options"}>
+              <OptionsEditor
+                noun={OPTION_NOUN[field.type]}
+                options={field.options ?? []}
+                disabled={readOnly}
+                valueLabel={field.type === "product_list" ? "Price" : hasPoints ? "Points" : undefined}
+                imagesIn={field.type === "picture_choice" || field.type === "product_list" ? form.workspaceId : undefined}
+                onChange={(options, key) => set({ options }, key ?? "options")}
+              />
             </Row>
+            {(field.type === "matrix" || field.type === "picture_choice") && (
+              <ToggleRow
+                label="Allow several answers"
+                hint={field.type === "matrix" ? "More than one column per row." : undefined}
+                checked={field.multiple ?? false}
+                onChange={(multiple) => set({ multiple: multiple || undefined, ...(multiple || !field.quiz ? {} : { quiz: { ...field.quiz, correct: field.quiz.correct.slice(0, 1) } }) }, "multiple")}
+              />
+            )}
+            {SCORABLE.has(field.type) && (
+              <ToggleRow
+                label="Points per option"
+                hint="Add them up under Logic → Calculations."
+                checked={hasPoints}
+                onChange={(on) => {
+                  setScored((s) => new Set(on ? [...s, field.id] : [...s].filter((x) => x !== field.id)))
+                  if (!on) set({ options: field.options?.map(({ id, label, imageFileId }) => ({ id, label, ...(imageFileId ? { imageFileId } : {}) })) }, "points")
+                }}
+              />
+            )}
           </>
         )}
 
-        {(field.type === "multi_choice" || field.type === "multi_select") && (
+        {(field.type === "multi_choice" || field.type === "multi_select" || (field.type === "picture_choice" && field.multiple)) && (
           <RangeRow label="Selections allowed" minLabel="Minimum selections" maxLabel="Maximum selections" min={v.minSelections} max={v.maxSelections} onMin={(n) => setV({ minSelections: n }, "minSelections")} onMax={(n) => setV({ maxSelections: n }, "maxSelections")} />
         )}
 
@@ -168,7 +287,7 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
           <RangeRow label="Allowed range" minLabel="Minimum value" maxLabel="Maximum value" min={v.min} max={v.max} onMin={(n) => setV({ min: n }, "min")} onMax={(n) => setV({ max: n }, "max")} />
         )}
 
-        {field.type === "currency" && (
+        {(field.type === "currency" || field.type === "product_list") && (
           <Row label="Currency" htmlFor={ids.currency}>
             <Select value={field.currency ?? "USD"} onValueChange={(currency) => set({ currency }, "currency")} disabled={readOnly}>
               <SelectTrigger id={ids.currency} size="sm" className="w-full">
@@ -206,6 +325,19 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
           <RangeRow label="Scale" minLabel="Lowest value" maxLabel="Highest value" min={v.min} max={v.max} onMin={(n) => setV({ min: n }, "min")} onMax={(n) => setV({ max: n }, "max")} />
         )}
 
+        {(field.type === "scale" || field.type === "nps") && (
+          <div className="grid grid-cols-2 gap-2">
+            <Row label="Text at the low end" htmlFor={ids.low}>
+              <Input id={ids.low} className="h-8" maxLength={100} value={field.minLabel ?? ""} onChange={(e) => set({ minLabel: e.target.value || undefined }, "minLabel")} />
+            </Row>
+            <Row label="Text at the high end" htmlFor={ids.high}>
+              <Input id={ids.high} className="h-8" maxLength={100} value={field.maxLabel ?? ""} onChange={(e) => set({ maxLabel: e.target.value || undefined }, "maxLabel")} />
+            </Row>
+          </div>
+        )}
+
+        {def.quiz.enabled && GRADABLE_TYPES.has(field.type) && <QuizSettings key={field.id} field={field} disabled={readOnly} onChange={(quiz, key) => set({ quiz }, `quiz.${key}`)} />}
+
         {field.type === "file_upload" && (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -227,6 +359,24 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
               />
             </Row>
           </>
+        )}
+
+        {PREFILLABLE_TYPES.has(field.type) && (
+          <Row
+            label="Fill from the link"
+            htmlFor={ids.prefill}
+            hint={
+              field.prefillKey && !LINK_NAME.test(field.prefillKey) ? (
+                <span className="text-destructive">Start with a letter, then letters, numbers and _ only.</span>
+              ) : (
+                <>
+                  Optional name for the link, e.g. <code>?{field.prefillKey || "name"}=…</code> fills this question. Share → Link builds it for you.
+                </>
+              )
+            }
+          >
+            <Input id={ids.prefill} className="h-8" maxLength={64} placeholder="Off" value={field.prefillKey ?? ""} onChange={(e) => set({ prefillKey: e.target.value.trim() || undefined }, "prefillKey")} />
+          </Row>
         )}
 
         {meta.input && field.type !== "hidden" && (

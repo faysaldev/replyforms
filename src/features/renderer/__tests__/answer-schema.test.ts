@@ -39,4 +39,19 @@ describe("answer schema", () => {
     const shape = answersSchema([f("heading"), f("hidden", { id: "h1" } as Partial<FormField>), f("short_text", { id: "t1" } as Partial<FormField>)]).shape
     expect(Object.keys(shape)).toEqual(["t1"])
   })
+
+  it("checks the structured question types as a whole", () => {
+    const options = [{ id: "a1b2", label: "A" }, { id: "c3d4", label: "B" }]
+    const rows = [{ id: "row1", label: "1" }, { id: "row2", label: "2" }]
+    const ranking = f("ranking", { required: true, options })
+    expect([ok(ranking, ["a1b2"]), ok(ranking, ["c3d4", "a1b2"]), ok(ranking, undefined)]).toEqual([false, true, false])
+    const matrix = f("matrix", { required: true, options, rows })
+    expect([ok(matrix, { row1: "a1b2" }), ok(matrix, { row1: "a1b2", row2: "c3d4" })]).toEqual([false, true])
+    const address = f("address")
+    expect([ok(address, {}), ok(address, { line1: "x" }), ok(address, { line1: "x", city: "y", country: "z" })]).toEqual([true, false, true])
+    const signature = f("signature", { required: true })
+    expect([ok(signature, undefined), ok(signature, { kind: "typed", name: " " }), ok(signature, { kind: "typed", name: "Ann" })]).toEqual([false, false, true])
+    const nps = f("nps", { required: true })
+    expect([ok(nps, 0), ok(nps, undefined)]).toEqual([true, false]) // 0 is an answer
+  })
 })

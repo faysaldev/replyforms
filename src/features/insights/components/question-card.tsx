@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Progress } from "@/components/ui/progress"
 import { FIELD_REGISTRY } from "@/features/builder/fields/registry"
+import { money } from "@/features/logic/answer-text"
 import { formatRelative } from "@/lib/format"
 import type { QuestionSummary } from "../api"
 
@@ -58,7 +59,10 @@ function Body({ q }: { q: QuestionSummary }) {
     case "scale":
       return (
         <div className="flex flex-col gap-3">
-          <Stat label="Average" value={q.average === null ? "—" : `${num(q.average)} / ${q.max}`} />
+          <div className="flex gap-8">
+            {q.nps !== null && <Stat label="NPS (−100 to 100)" value={num(q.nps, 0)} />}
+            <Stat label="Average" value={q.average === null ? "—" : `${num(q.average)} / ${q.max}`} />
+          </div>
           <ChartContainer config={countConfig} className="h-40 w-full">
             <BarChart data={q.distribution} margin={{ left: -24, right: 4 }}>
               <CartesianGrid vertical={false} />
@@ -68,6 +72,38 @@ function Body({ q }: { q: QuestionSummary }) {
               <Bar dataKey="count" fill="var(--color-count)" radius={4} />
             </BarChart>
           </ChartContainer>
+        </div>
+      )
+    case "ranking":
+      return (
+        <ol className="flex flex-col divide-y text-sm">
+          {q.options
+            .slice()
+            .sort((a, b) => (a.average ?? Infinity) - (b.average ?? Infinity))
+            .map((o) => (
+              <li key={o.id} className="flex items-baseline justify-between gap-3 py-2 first:pt-0">
+                <span className="truncate">{o.label}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">average place {num(o.average)}</span>
+              </li>
+            ))}
+        </ol>
+      )
+    case "matrix":
+      return <MatrixTable q={q} />
+    case "products":
+      return (
+        <div className="flex flex-col gap-3">
+          <Stat label="Ordered in total" value={money(q.total, q.currency)} />
+          <ul className="flex flex-col divide-y text-sm">
+            {q.products.map((p) => (
+              <li key={p.id} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="truncate">{p.label}</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">
+                  {p.quantity.toLocaleString()} sold · {money(p.amount, q.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )
     case "number":
@@ -119,6 +155,45 @@ function Body({ q }: { q: QuestionSummary }) {
         <Empty />
       )
   }
+}
+
+/** Counts per cell; the darker the cell, the larger its share of the row. */
+function MatrixTable({ q }: { q: Extract<QuestionSummary, { kind: "matrix" }> }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr>
+            <td />
+            {q.columns.map((c) => (
+              <th key={c.id} scope="col" className="px-2 py-1.5 text-center text-xs font-medium text-muted-foreground">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {q.rows.map((r) => {
+            const total = r.counts.reduce((a, n) => a + n, 0)
+            return (
+              <tr key={r.id}>
+                <th scope="row" className="max-w-40 py-1 pr-3 text-left font-normal break-words">
+                  {r.label}
+                </th>
+                {r.counts.map((n, i) => (
+                  <td key={q.columns[i]!.id} className="p-0.5 text-center tabular-nums">
+                    <span className="block rounded-md px-2 py-1.5" style={{ background: `color-mix(in oklab, var(--chart-1) ${Math.round(pct(n, total) * 0.4)}%, transparent)` }}>
+                      {n.toLocaleString()}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 function Empty() {

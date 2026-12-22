@@ -35,6 +35,20 @@ export function useUpdateWorkspace(workspaceId: string) {
   })
 }
 
+export type BrandKit = components["schemas"]["BrandKit"]
+
+/** Colours, font and logo shared by the workspace's forms. */
+export function useUpdateBrandKit(workspaceId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { brandKit: BrandKit | null; applyToAll?: boolean }) => unwrap(api.PUT("/workspaces/{workspaceId}/brand-kit", { ...path(workspaceId), body })),
+    onSuccess: ({ workspace }, { applyToAll }) => {
+      patchWorkspaces(qc, (list) => list.map((w) => (w.id === workspace.id ? workspace : w)))
+      if (applyToAll) void qc.invalidateQueries({ queryKey: ["forms"] })
+    },
+  })
+}
+
 export function useDeleteWorkspace(workspaceId: string) {
   const qc = useQueryClient()
   return useMutation({

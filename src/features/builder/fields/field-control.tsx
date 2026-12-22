@@ -11,23 +11,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import type { FormField } from "@/features/forms/types"
+import { fill, useI18n } from "@/features/i18n/context"
+import { AddressControl } from "@/features/renderer/controls/address"
+import { MatrixControl } from "@/features/renderer/controls/matrix"
+import { PictureChoiceControl } from "@/features/renderer/controls/picture-choice"
+import { ProductListControl } from "@/features/renderer/controls/product-list"
+import { RankingControl } from "@/features/renderer/controls/ranking"
+import { SignatureControl } from "@/features/renderer/controls/signature"
+import type { ControlProps } from "@/features/renderer/controls/types"
 import { FileUploadControl } from "@/features/renderer/file-upload-control"
 import { useUploader, type FileItem } from "@/features/renderer/upload-context"
 import { cn } from "@/lib/utils"
-
-export interface FieldControlProps {
-  field: FormField
-  /** id of the main input, for <label htmlFor>. */
-  id: string
-  value?: unknown
-  onChange?: (value: unknown) => void
-  onBlur?: () => void
-  /** Builder canvas: render faithfully but inert. */
-  disabled?: boolean
-  invalid?: boolean
-  /** react-hook-form's ref, so validation can focus the first invalid control. */
-  controlRef?: Ref<HTMLElement>
-}
 
 export function currencySymbol(code = "USD") {
   try {
@@ -42,10 +36,12 @@ const asArray = (v: unknown) => (Array.isArray(v) ? (v as string[]) : [])
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
 /**
- * One control per field type. Shared by the builder canvas (disabled), the preview and,
- * from Phase 3, the public form, so all three always look identical.
+ * One control per field type. Shared by the builder canvas (disabled), the preview and
+ * the public form, so all three always look identical.
  */
-export function FieldControl({ field, id, value, onChange, onBlur, disabled, invalid, controlRef }: FieldControlProps): ReactNode {
+export function FieldControl(props: ControlProps): ReactNode {
+  const { field, id, value, onChange, onBlur, disabled, invalid, controlRef } = props
+  const { m } = useI18n()
   const common = { id, disabled, onBlur, "aria-invalid": invalid || undefined }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one ref shared by input, textarea and button controls
   const ref = controlRef as Ref<any>
@@ -140,7 +136,7 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
       return (
         <Select disabled={disabled} value={asString(value)} onValueChange={(next) => onChange?.(next)}>
           <SelectTrigger ref={ref} id={id} aria-invalid={invalid || undefined} className="w-full" onBlur={onBlur}>
-            <SelectValue placeholder={field.placeholder || "Select an option"} />
+            <SelectValue placeholder={field.placeholder || m.select} />
           </SelectTrigger>
           <SelectContent>
             {options
@@ -165,7 +161,7 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
               type="button"
               role="radio"
               aria-checked={current === n}
-              aria-label={`${n} of ${max}`}
+              aria-label={`${n} / ${max}`}
               disabled={disabled}
               onClick={() => onChange?.(n)}
               className="rounded-md p-1 text-muted-foreground/40 transition-colors hover:text-amber-400 disabled:cursor-default aria-checked:text-amber-400"
@@ -176,28 +172,50 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
         </div>
       )
     }
+    case "nps":
     case "scale": {
-      const min = v.min ?? 1
-      const max = v.max ?? 10
+      const min = field.type === "nps" ? 0 : (v.min ?? 1)
+      const max = field.type === "nps" ? 10 : (v.max ?? 10)
       const steps = Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i)
       return (
-        <div role="radiogroup" id={id} aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1.5" onBlur={onBlur}>
-          {steps.map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={value === n}
-              disabled={disabled}
-              onClick={() => onChange?.(n)}
-              className="flex size-10 items-center justify-center rounded-lg border text-sm tabular-nums transition-colors hover:bg-muted disabled:cursor-default aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground"
-            >
-              {n}
-            </button>
-          ))}
+        <div className="flex w-fit max-w-full flex-col gap-1.5">
+          <div role="radiogroup" id={id} aria-labelledby={`${id}-label`} className="flex flex-wrap gap-1.5" onBlur={onBlur}>
+            {steps.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={value === n}
+                disabled={disabled}
+                onClick={() => onChange?.(n)}
+                className="flex size-10 items-center justify-center rounded-lg border text-sm tabular-nums transition-colors hover:bg-muted disabled:cursor-default aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground"
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          {(field.minLabel || field.maxLabel) && (
+            <p className="flex justify-between gap-4 text-xs text-muted-foreground">
+              <span>{field.minLabel}</span>
+              <span className="text-end">{field.maxLabel}</span>
+            </p>
+          )}
         </div>
       )
     }
+
+    case "ranking":
+      return <RankingControl {...props} />
+    case "matrix":
+      return <MatrixControl {...props} />
+    case "address":
+      return <AddressControl {...props} />
+    case "picture_choice":
+      return <PictureChoiceControl {...props} />
+    case "product_list":
+      return <ProductListControl {...props} />
+    case "signature":
+      return <SignatureControl {...props} />
 
     case "file_upload":
       if (uploader && !disabled) {
@@ -222,9 +240,9 @@ export function FieldControl({ field, id, value, onChange, onBlur, disabled, inv
           )}
         >
           <UploadIcon className="size-5 text-muted-foreground" />
-          <p className="text-sm font-medium">Click to upload or drag and drop</p>
+          <p className="text-sm font-medium">{m.upload}</p>
           <p className="text-xs text-muted-foreground">
-            Up to {v.maxFiles ?? 1} file{(v.maxFiles ?? 1) > 1 ? "s" : ""}, {v.maxFileMB ?? 10} MB each
+            {fill(m.uploadLimit, { n: v.maxFiles ?? 1, mb: v.maxFileMB ?? 10 })}
             {v.allowedFileTypes?.length ? ` · ${v.allowedFileTypes.join(", ")}` : ""}
           </p>
         </div>

@@ -1,4 +1,4 @@
-import type { FormDefinition, FormField, LogicRule } from "@/features/forms/types"
+import type { FormDefinition, FormField, LogicCondition } from "@/features/forms/types"
 import { newId } from "./ids"
 
 /**
@@ -6,6 +6,18 @@ import { newId } from "./ids"
  * of these, so the structural rules the server enforces (every field on exactly one page,
  * at least one page) always hold.
  */
+
+export const emptyDefinition = (pageId = newId()): FormDefinition => ({
+  pages: [{ id: pageId, fieldIds: [] }],
+  fields: {},
+  logic: [],
+  variables: [],
+  calculations: [],
+  endings: [],
+  quiz: { enabled: false, showScore: true, showAnswers: true },
+  languages: { default: "en", others: [] },
+  translations: {},
+})
 
 export interface Position {
   pageId: string
@@ -20,7 +32,7 @@ export function locate(def: FormDefinition, fieldId: string): { pageIndex: numbe
   return null
 }
 
-const insertAt = <T,>(list: T[], item: T, index = list.length) => {
+const insertAt = <T>(list: T[], item: T, index = list.length) => {
   const copy = list.slice()
   copy.splice(Math.max(0, Math.min(index, copy.length)), 0, item)
   return copy
@@ -40,6 +52,8 @@ export function updateField(def: FormDefinition, fieldId: string, patch: Partial
   const next: FormField = { ...field, ...patch }
   // `undefined` means "unset": drop the key so the saved JSON stays minimal.
   for (const key of Object.keys(patch) as (keyof FormField)[]) if (next[key] === undefined) delete next[key]
+  // A removed option can't stay the right answer.
+  if (patch.options && next.quiz) next.quiz = { ...next.quiz, correct: next.quiz.correct.filter((id) => patch.options!.some((o) => o.id === id)) }
   return { ...def, fields: { ...def.fields, [fieldId]: next } }
 }
 
@@ -48,18 +62,37 @@ export function removeField(def: FormDefinition, fieldId: string): FormDefinitio
   const fields = { ...def.fields }
   delete fields[fieldId]
   return {
+    ...withoutUses(def, fieldId),
     fields,
     pages: def.pages.map((p) => ({ ...p, fieldIds: p.fieldIds.filter((id) => id !== fieldId) })),
-    logic: withoutField(def.logic ?? [], fieldId),
+    translations: withoutTexts(def.translations, `f.${fieldId}.`),
   }
 }
 
-/** Rules can't point at a deleted question: drop its conditions, and rules left empty or targeting it. */
-function withoutField(rules: LogicRule[], fieldId: string): LogicRule[] {
-  return rules
-    .filter((r) => r.targetFieldId !== fieldId)
-    .map((r) => (r.conditions.some((c) => c.fieldId === fieldId) ? { ...r, conditions: r.conditions.filter((c) => c.fieldId !== fieldId) } : r))
-    .filter((r) => r.conditions.length > 0)
+/**
+ * Nothing may point at a deleted question or calculation: its conditions go, and so do the
+ * rules and steps left with nothing to check. An ending keeps its last condition (shown as
+ * a problem to fix), because without one it would be shown to everybody.
+ */
+function withoutUses(def: FormDefinition, id: string): FormDefinition {
+  const others = (conditions: LogicCondition[]) => (conditions.some((c) => c.fieldId === id) ? conditions.filter((c) => c.fieldId !== id) : conditions)
+  const strip = <T extends { conditions: LogicCondition[] }>(item: T): T => {
+    const conditions = others(item.conditions)
+    return conditions === item.conditions ? item : { ...item, conditions }
+  }
+  return {
+    ...def,
+    logic: def.logic
+      .filter((r) => r.targetFieldId !== id)
+      .map(strip)
+      .filter((r) => r.conditions.length > 0),
+    calculations: def.calculations.filter((c) => c.fromFieldId !== id && c.variableId !== id && !(c.conditions.length > 0 && others(c.conditions).length === 0)).map(strip),
+    endings: def.endings.map((e) => (others(e.conditions).length === 0 ? e : strip(e))),
+  }
+}
+
+function withoutTexts(translations: FormDefinition["translations"], prefix: string): FormDefinition["translations"] {
+  return Object.fromEntries(Object.entries(translations).map(([lang, texts]) => [lang, Object.fromEntries(Object.entries(texts).filter(([key]) => !key.startsWith(prefix)))]))
 }
 
 /** Copies a field (fresh field and option ids) directly below the original. */
@@ -67,15 +100,26 @@ export function duplicateField(def: FormDefinition, fieldId: string): { def: For
   const field = def.fields[fieldId]
   const where = locate(def, fieldId)
   if (!field || !where) return null
-  const copy: FormField = {
-    ...structuredClone(field),
-    id: newId(),
-    options: field.options?.map((o) => ({ ...o, id: newId() })),
-    leadMapping: undefined, // a lead mapping must stay unique
-  }
-  if (!copy.options) delete copy.options
+  const copy: FormField = { ...structuredClone(field), id: newId() }
+  // These must stay unique in the form.
   delete copy.leadMapping
-  return { def: addField(def, copy, { pageId: def.pages[where.pageIndex]!.id, index: where.index + 1 }), newId: copy.id }
+  delete copy.prefillKey
+  const fresh = new Map([...(field.options ?? []), ...(field.rows ?? [])].map((o) => [o.id, newId()]))
+  const renewed = (id: string) => fresh.get(id) ?? id
+  if (field.options) copy.options = field.options.map((o) => ({ ...o, id: renewed(o.id) }))
+  if (field.rows) copy.rows = field.rows.map((o) => ({ ...o, id: renewed(o.id) }))
+  if (copy.quiz) copy.quiz.correct = copy.quiz.correct.map(renewed)
+
+  const prefix = `f.${fieldId}.`
+  const translations = Object.fromEntries(
+    Object.entries(def.translations).map(([lang, texts]) => {
+      const copied = Object.entries(texts).flatMap(([key, text]) =>
+        key.startsWith(prefix) ? [[`f.${copy.id}.${key.slice(prefix.length).split(".").map(renewed).join(".")}`, text]] : [],
+      )
+      return [lang, { ...texts, ...Object.fromEntries(copied) }]
+    }),
+  )
+  return { def: addField({ ...def, translations }, copy, { pageId: def.pages[where.pageIndex]!.id, index: where.index + 1 }), newId: copy.id }
 }
 
 export function moveField(def: FormDefinition, fieldId: string, to: Position): FormDefinition {
@@ -112,13 +156,12 @@ export function removePage(def: FormDefinition, pageId: string): FormDefinition 
   if (index === -1) return def
   const removed = def.pages[index]!
   const mergeInto = index === 0 ? 1 : index - 1
-  const pages = def.pages.map((p, i) =>
-    i === mergeInto ? { ...p, fieldIds: index === 0 ? [...removed.fieldIds, ...p.fieldIds] : [...p.fieldIds, ...removed.fieldIds] } : p,
-  )
+  const pages = def.pages.map((p, i) => (i === mergeInto ? { ...p, fieldIds: index === 0 ? [...removed.fieldIds, ...p.fieldIds] : [...p.fieldIds, ...removed.fieldIds] } : p))
   return {
     ...def,
     pages: pages.filter((_, i) => i !== index),
-    logic: (def.logic ?? []).filter((r) => r.fromPageId !== pageId && r.targetPageId !== pageId),
+    logic: def.logic.filter((r) => r.fromPageId !== pageId && r.targetPageId !== pageId),
+    translations: withoutTexts(def.translations, `p.${pageId}.`),
   }
 }
 
@@ -126,10 +169,27 @@ export function renamePage(def: FormDefinition, pageId: string, title: string): 
   return { ...def, pages: def.pages.map((p) => (p.id === pageId ? { ...p, title: title || undefined } : p)) }
 }
 
-export const orderedFields = (def: FormDefinition): FormField[] =>
-  def.pages.flatMap((p) => p.fieldIds.map((id) => def.fields[id]!).filter(Boolean))
+export const orderedFields = (def: FormDefinition): FormField[] => def.pages.flatMap((p) => p.fieldIds.map((id) => def.fields[id]!).filter(Boolean))
 
-// ── logic rules ─────────────────────────────────────────────
-export const addRule = (def: FormDefinition, rule: LogicRule): FormDefinition => ({ ...def, logic: [...(def.logic ?? []), rule] })
-export const updateRule = (def: FormDefinition, rule: LogicRule): FormDefinition => ({ ...def, logic: (def.logic ?? []).map((r) => (r.id === rule.id ? rule : r)) })
-export const removeRule = (def: FormDefinition, ruleId: string): FormDefinition => ({ ...def, logic: (def.logic ?? []).filter((r) => r.id !== ruleId) })
+// ── logic rules, calculation steps, endings ─────────────────
+type ListKey = "logic" | "calculations" | "endings" | "variables"
+type Item<K extends ListKey> = FormDefinition[K][number]
+
+export const addItem = <K extends ListKey>(def: FormDefinition, key: K, item: Item<K>): FormDefinition => ({ ...def, [key]: [...def[key], item] })
+export const updateItem = <K extends ListKey>(def: FormDefinition, key: K, item: Item<K>): FormDefinition => ({ ...def, [key]: def[key].map((x) => (x.id === item.id ? item : x)) })
+export const removeItem = (def: FormDefinition, key: ListKey, id: string): FormDefinition => ({
+  ...def,
+  [key]: (def[key] as { id: string }[]).filter((x) => x.id !== id),
+  ...(key === "endings" ? { translations: withoutTexts(def.translations, `e.${id}.`) } : {}),
+})
+/** Order matters for steps (run top to bottom) and endings (first match wins). */
+export function moveItem(def: FormDefinition, key: ListKey, id: string, direction: -1 | 1): FormDefinition {
+  const list = [...def[key]] as { id: string }[]
+  const from = list.findIndex((x) => x.id === id)
+  const to = from + direction
+  if (from === -1 || to < 0 || to >= list.length) return def
+  ;[list[from], list[to]] = [list[to]!, list[from]!]
+  return { ...def, [key]: list }
+}
+/** A calculation goes with its steps and everything that checks it. */
+export const removeVariable = (def: FormDefinition, id: string): FormDefinition => removeItem(withoutUses(def, id), "variables", id)

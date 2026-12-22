@@ -47,6 +47,7 @@ import { PreviewDialog } from "./preview-dialog"
 import { SaveStatusBar } from "./save-status-bar"
 import { DesignDialog } from "./design-dialog"
 import { IntegrationsDialog } from "./integrations-dialog"
+import { LanguagesDialog } from "./languages-dialog"
 import { LogicDialog } from "./logic-dialog"
 import { ShareDialog } from "./share-dialog"
 import { VersionsDialog } from "./versions-dialog"
@@ -97,7 +98,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   const flush = useAutosave(formId, user, !readOnly)
   useBuilderShortcuts({ onSave: () => void flush(), enabled: !readOnly })
 
-  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "design" | "integrations" | null>(
+  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "languages" | "design" | "integrations" | null>(
     () => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("integrations") ? "integrations" : null),
   )
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -225,7 +226,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   return (
     <BuilderContext.Provider value={ctx}>
       <div className="flex h-full min-h-0 flex-col">
-        <BuilderHeader onPreview={() => setDialog("preview")} onVersions={() => setDialog("versions")} onDetails={() => setDialog("details")} onShare={openShare} onLogic={() => setDialog("logic")} onDesign={() => setDialog("design")} onIntegrations={() => setDialog("integrations")} />
+        <BuilderHeader onPreview={() => setDialog("preview")} onVersions={() => setDialog("versions")} onDetails={() => setDialog("details")} onShare={openShare} onLogic={() => setDialog("logic")} onLanguages={() => setDialog("languages")} onDesign={() => setDialog("design")} onIntegrations={() => setDialog("integrations")} />
 
         <DndContext sensors={sensors} collisionDetection={builderCollision} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (setActive(null), setIndicator(null))}>
           <div className="flex min-h-0 flex-1">
@@ -277,6 +278,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
       <FormDetailsDialog open={dialog === "details"} onOpenChange={(o) => setDialog(o ? "details" : null)} />
       <ShareDialog open={dialog === "share"} onOpenChange={(o) => setDialog(o ? "share" : null)} />
       <LogicDialog open={dialog === "logic"} onOpenChange={(o) => setDialog(o ? "logic" : null)} />
+      <LanguagesDialog open={dialog === "languages"} onOpenChange={(o) => setDialog(o ? "languages" : null)} />
       <DesignDialog open={dialog === "design"} onOpenChange={(o) => setDialog(o ? "design" : null)} />
       <IntegrationsDialog open={dialog === "integrations"} onOpenChange={(o) => setDialog(o ? "integrations" : null)} />
     </BuilderContext.Provider>

@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import { useForm } from "@/features/forms/api"
+import { plainLabel } from "@/features/logic/piping"
 import { errorMessage } from "@/lib/api/errors"
 import { PrintShell } from "./print-shell"
 
@@ -32,7 +33,7 @@ export function PrintForm() {
                   <div key={id} className="flex break-inside-avoid flex-col gap-2">
                     {field.type !== "consent" && (
                       <p className="font-medium">
-                        {field.label || "Untitled question"}
+                        {plainLabel(f.schema, field.label) || "Untitled question"}
                         {field.required && <span className="text-destructive"> *</span>}
                       </p>
                     )}

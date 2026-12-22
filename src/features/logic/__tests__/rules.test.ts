@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition, LogicRule } from "@/features/forms/types"
 import { ruleFieldIds, ruleSentence } from "../sentence"
 import { logicIssues } from "../validate"
 
 const def = (...logic: LogicRule[]): FormDefinition => ({
+  ...emptyDefinition(),
   pages: [
     { id: "p1", fieldIds: ["role", "size"] },
     { id: "p2", title: "About you", fieldIds: ["company", "intro"] },

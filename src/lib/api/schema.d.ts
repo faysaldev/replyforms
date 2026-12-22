@@ -300,6 +300,23 @@ export interface paths {
         patch: operations["patchWorkspacesWorkspaceId"];
         trace?: never;
     };
+    "/workspaces/{workspaceId}/brand-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the colours, font and logo shared by forms (ADMIN+) */
+        put: operations["putWorkspacesWorkspaceIdBrandkit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/members": {
         parameters: {
             query?: never;
@@ -414,7 +431,7 @@ export interface paths {
         /** List forms (VIEWER+), newest first, cursor-paginated */
         get: operations["getWorkspacesWorkspaceIdForms"];
         put?: never;
-        /** Create a form (EDITOR+) */
+        /** Create a form, empty or from a template (EDITOR+) */
         post: operations["postWorkspacesWorkspaceIdForms"];
         delete?: never;
         options?: never;
@@ -449,8 +466,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace form settings: submit label, thank-you screen, redirect, notifications (EDITOR+) */
+        /** Replace form settings: after submit, emails, limits, email verification, link preview (EDITOR+) */
         put: operations["putFormsFormIdSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or remove the password respondents need (EDITOR+) */
+        put: operations["putFormsFormIdPassword"];
         post?: never;
         delete?: never;
         options?: never;
@@ -617,6 +651,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved and built-in templates (VIEWER+) */
+        get: operations["getWorkspacesWorkspaceIdTemplates"];
+        put?: never;
+        /** Save a form as a template (EDITOR+) */
+        post: operations["postWorkspacesWorkspaceIdTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A template with its questions, for previewing (VIEWER+) */
+        get: operations["getWorkspacesWorkspaceIdTemplatesTemplateId"];
+        put?: never;
+        post?: never;
+        /** Delete a saved template (EDITOR+) */
+        delete: operations["deleteWorkspacesWorkspaceIdTemplatesTemplateId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/forms/{slug}/partial": {
         parameters: {
             query?: never;
@@ -671,6 +741,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/forms/{slug}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a password-protected form
+         * @description Send `accessToken` with every later request for this form. It works for 12 hours.
+         */
+        post: operations["postPublicFormsSlugUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{slug}/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a 6-digit code to a respondent */
+        post: operations["postPublicFormsSlugVerifyemail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{slug}/verify-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange the code for the `emailToken` sent with /submit */
+        post: operations["postPublicFormsSlugVerifyemailConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{slug}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save unfinished answers and email a private link to continue */
+        post: operations["postPublicFormsSlugResume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{slug}/resume/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The answers behind a saved link */
+        post: operations["postPublicFormsSlugResumeOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload URL for an image (PNG/JPEG/WebP/GIF ≤ 2 MB) (EDITOR+) */
+        post: operations["postWorkspacesWorkspaceIdAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets/{fileId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep an uploaded image; unconfirmed ones are deleted after a day (EDITOR+) */
+        post: operations["postWorkspacesWorkspaceIdAssetsFileIdConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{formId}/assets": {
         parameters: {
             query?: never;
@@ -695,7 +887,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The live form's logo (redirects to a short-lived link) */
+        /** An image of the live form (redirects to a short-lived link) */
         get: operations["getPublicFormsSlugAssetsFileId"];
         put?: never;
         post?: never;
@@ -1101,8 +1293,31 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "ADMIN" | "EDITOR" | "REVIEWER" | "VIEWER";
             memberCount: number;
+            brandKit: components["schemas"]["BrandKit"] | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        BrandKit: {
+            /** @default #FF5B25 */
+            primaryColor: string;
+            /** @default #FFF8F4 */
+            backgroundColor: string;
+            /** @default #ffffff */
+            cardColor: string;
+            /**
+             * @default geist
+             * @enum {string}
+             */
+            fontFamily: "geist" | "system" | "serif" | "mono" | "rounded";
+            /**
+             * @default medium
+             * @enum {string}
+             */
+            radius: "none" | "small" | "medium" | "large";
+            /** @default null */
+            logoFileId: string | null;
+            /** @default false */
+            hideBranding: boolean;
         };
         WorkspaceMember: {
             userId: string;
@@ -1192,6 +1407,7 @@ export interface components {
             publishedAt: string | null;
             settings: components["schemas"]["FormSettings"];
             theme: components["schemas"]["FormTheme"];
+            hasPassword: boolean;
         };
         FormDefinition: {
             pages: components["schemas"]["FormPage"][];
@@ -1200,6 +1416,33 @@ export interface components {
             };
             /** @default [] */
             logic: components["schemas"]["LogicRule"][];
+            /** @default [] */
+            variables: components["schemas"]["FormVariable"][];
+            /** @default [] */
+            calculations: components["schemas"]["Calculation"][];
+            /** @default [] */
+            endings: components["schemas"]["FormEnding"][];
+            /**
+             * @default {
+             *       "enabled": false,
+             *       "showScore": true,
+             *       "showAnswers": true
+             *     }
+             */
+            quiz: components["schemas"]["FormQuiz"];
+            /**
+             * @default {
+             *       "default": "en",
+             *       "others": []
+             *     }
+             */
+            languages: components["schemas"]["FormLanguages"];
+            /** @default {} */
+            translations: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         FormPage: {
             id: string;
@@ -1209,7 +1452,7 @@ export interface components {
         FormField: {
             id: string;
             /** @enum {string} */
-            type: "short_text" | "long_text" | "email" | "phone" | "number" | "currency" | "url" | "single_choice" | "multi_choice" | "dropdown" | "multi_select" | "rating" | "scale" | "date" | "time" | "file_upload" | "consent" | "hidden" | "heading" | "text_block" | "divider";
+            type: "short_text" | "long_text" | "email" | "phone" | "number" | "currency" | "url" | "single_choice" | "multi_choice" | "dropdown" | "multi_select" | "rating" | "scale" | "date" | "time" | "file_upload" | "consent" | "nps" | "picture_choice" | "ranking" | "matrix" | "address" | "product_list" | "signature" | "hidden" | "heading" | "text_block" | "divider";
             label: string;
             description?: string;
             placeholder?: string;
@@ -1220,10 +1463,21 @@ export interface components {
             sensitive?: boolean;
             /** @enum {string} */
             leadMapping?: "name" | "email" | "phone" | "company";
+            rows?: {
+                id: string;
+                label: string;
+            }[];
+            multiple?: boolean;
+            minLabel?: string;
+            maxLabel?: string;
+            prefillKey?: string;
+            quiz?: components["schemas"]["FieldQuiz"];
         };
         FieldOption: {
             id: string;
             label: string;
+            value?: number;
+            imageFileId?: string;
         };
         FieldValidation: {
             minLength?: number;
@@ -1235,6 +1489,14 @@ export interface components {
             maxFileMB?: number;
             maxFiles?: number;
             allowedFileTypes?: string[];
+        };
+        FieldQuiz: {
+            /** @default 1 */
+            points: number;
+            /** @default [] */
+            correct: string[];
+            feedbackCorrect?: string;
+            feedbackWrong?: string;
         };
         LogicRule: {
             id: string;
@@ -1256,11 +1518,63 @@ export interface components {
             op: "equals" | "not_equals" | "contains" | "not_contains" | "gt" | "gte" | "lt" | "lte" | "is_empty" | "is_not_empty";
             value?: string | number | boolean;
         };
+        FormVariable: {
+            id: string;
+            name: string;
+            /** @default 0 */
+            initial: number;
+            currency?: string;
+        };
+        Calculation: {
+            id: string;
+            variableId: string;
+            /** @enum {string} */
+            op: "add" | "subtract" | "multiply" | "divide" | "set";
+            value?: number;
+            fromFieldId?: string;
+            /**
+             * @default all
+             * @enum {string}
+             */
+            match: "all" | "any";
+            /** @default [] */
+            conditions: components["schemas"]["LogicCondition"][];
+        };
+        FormEnding: {
+            id: string;
+            title: string;
+            message?: string;
+            redirectUrl?: string;
+            /**
+             * @default all
+             * @enum {string}
+             */
+            match: "all" | "any";
+            /** @default [] */
+            conditions: components["schemas"]["LogicCondition"][];
+        };
+        FormQuiz: {
+            /** @default false */
+            enabled: boolean;
+            /** @default true */
+            showScore: boolean;
+            /** @default true */
+            showAnswers: boolean;
+            passPercent?: number;
+        };
+        FormLanguages: {
+            /**
+             * @default en
+             * @enum {string}
+             */
+            default: "en" | "es" | "fr" | "de" | "pt" | "it" | "nl" | "tr" | "hi" | "bn" | "ur" | "ar" | "he";
+            /** @default [] */
+            others: ("en" | "es" | "fr" | "de" | "pt" | "it" | "nl" | "tr" | "hi" | "bn" | "ur" | "ar" | "he")[];
+        };
         FormSettings: {
             submitLabel?: string;
             thankYouTitle?: string;
             thankYouMessage?: string;
-            /** Format: uri */
             redirectUrl?: string;
             /** @default true */
             notifyOnSubmit: boolean;
@@ -1289,6 +1603,46 @@ export interface components {
                 /** @default true */
                 includeAnswers: boolean;
             };
+            /**
+             * @default {
+             *       "onePerPerson": false
+             *     }
+             */
+            access: components["schemas"]["FormAccess"];
+            /**
+             * @default {
+             *       "enabled": false
+             *     }
+             */
+            verifyEmail: {
+                /** @default false */
+                enabled: boolean;
+                emailFieldId?: string;
+            };
+            /** @default false */
+            allowResume: boolean;
+            /**
+             * @default {
+             *       "imageFileId": null,
+             *       "noIndex": false
+             *     }
+             */
+            share: {
+                title?: string;
+                description?: string;
+                /** @default null */
+                imageFileId: string | null;
+                /** @default false */
+                noIndex: boolean;
+            };
+        };
+        FormAccess: {
+            /** Format: date-time */
+            closeAt?: string;
+            responseLimit?: number;
+            closedMessage?: string;
+            /** @default false */
+            onePerPerson: boolean;
         };
         FormTheme: {
             /** @default #FF5B25 */
@@ -1311,6 +1665,15 @@ export interface components {
             logoFileId: string | null;
             /** @default false */
             hideBranding: boolean;
+            /** @default false */
+            useBrandKit: boolean;
+            /**
+             * @default classic
+             * @enum {string}
+             */
+            layout: "classic" | "focus";
+            /** @default  */
+            customCss: string;
         };
         DraftSaved: {
             revision: number;
@@ -1327,11 +1690,37 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TemplateSummary: {
+            id: string;
+            name: string;
+            description: string | null;
+            type: string | null;
+            category: string;
+            builtIn: boolean;
+            questionCount: number;
+            pageCount: number;
+            createdAt: string | null;
+        };
+        Template: {
+            id: string;
+            name: string;
+            description: string | null;
+            type: string | null;
+            category: string;
+            builtIn: boolean;
+            questionCount: number;
+            pageCount: number;
+            createdAt: string | null;
+            schema: components["schemas"]["FormDefinition"];
+            submitLabel: string | null;
+        };
         PublicForm: {
             slug: string;
             title: string;
             description: string | null;
             open: boolean;
+            closedMessage: string | null;
+            locked: boolean;
             version: number;
             schema: components["schemas"]["FormDefinition"];
             settings: {
@@ -1340,17 +1729,44 @@ export interface components {
                 thankYouMessage: string | null;
                 redirectUrl: string | null;
                 savePartials: boolean;
+                allowResume: boolean;
+                onePerPerson: boolean;
+                verifyEmailFieldId: string | null;
             };
             theme: {
+                /** @default #FF5B25 */
                 primaryColor: string;
+                /** @default #FFF8F4 */
                 backgroundColor: string;
+                /** @default #ffffff */
                 cardColor: string;
-                /** @enum {string} */
+                /**
+                 * @default geist
+                 * @enum {string}
+                 */
                 fontFamily: "geist" | "system" | "serif" | "mono" | "rounded";
-                /** @enum {string} */
+                /**
+                 * @default medium
+                 * @enum {string}
+                 */
                 radius: "none" | "small" | "medium" | "large";
-                logoUrl: string | null;
+                /** @default false */
                 hideBranding: boolean;
+                /**
+                 * @default classic
+                 * @enum {string}
+                 */
+                layout: "classic" | "focus";
+                /** @default  */
+                customCss: string;
+                logoUrl: string | null;
+            };
+            assetsUrl: string;
+            share: {
+                title: string | null;
+                description: string | null;
+                imageUrl: string | null;
+                noIndex: boolean;
             };
             requiresChallenge: boolean;
         };
@@ -1359,6 +1775,32 @@ export interface components {
             thankYouTitle: string | null;
             thankYouMessage: string | null;
             redirectUrl: string | null;
+            quiz: {
+                score: number | null;
+                max: number | null;
+                percent: number | null;
+                passed: boolean | null;
+                questions: {
+                    fieldId: string;
+                    label: string;
+                    correct: boolean;
+                    earned: number;
+                    points: number;
+                    answer: string;
+                    correctAnswer: string;
+                    feedback: string | null;
+                }[];
+            } | null;
+        };
+        UnlockedForm: {
+            accessToken: string;
+            form: components["schemas"]["PublicForm"];
+        };
+        SavedAnswers: {
+            answers: {
+                [key: string]: unknown;
+            };
+            language: string | null;
         };
         UploadTicket: {
             uploadId: string;
@@ -1412,8 +1854,15 @@ export interface components {
             options: {
                 id: string;
                 label: string;
+                value?: number;
             }[];
             sensitive: boolean;
+            rows: {
+                id: string;
+                label: string;
+            }[];
+            currency: string | null;
+            computed: boolean;
             range: {
                 min: number;
                 max: number;
@@ -1421,7 +1870,7 @@ export interface components {
             archived: boolean;
         };
         /** @enum {string} */
-        FieldType: "short_text" | "long_text" | "email" | "phone" | "number" | "currency" | "url" | "single_choice" | "multi_choice" | "dropdown" | "multi_select" | "rating" | "scale" | "date" | "time" | "file_upload" | "consent" | "hidden" | "heading" | "text_block" | "divider";
+        FieldType: "short_text" | "long_text" | "email" | "phone" | "number" | "currency" | "url" | "single_choice" | "multi_choice" | "dropdown" | "multi_select" | "rating" | "scale" | "date" | "time" | "file_upload" | "consent" | "nps" | "picture_choice" | "ranking" | "matrix" | "address" | "product_list" | "signature" | "hidden" | "heading" | "text_block" | "divider";
         ResponseCounts: {
             complete: number;
             partial: number;
@@ -1497,6 +1946,53 @@ export interface components {
                 value: number;
                 count: number;
             }[];
+            nps: number | null;
+        } | {
+            fieldId: string;
+            label: string;
+            type: components["schemas"]["FieldType"];
+            archived: boolean;
+            answered: number;
+            /** @constant */
+            kind: "ranking";
+            options: {
+                id: string;
+                label: string;
+                average: number | null;
+            }[];
+        } | {
+            fieldId: string;
+            label: string;
+            type: components["schemas"]["FieldType"];
+            archived: boolean;
+            answered: number;
+            /** @constant */
+            kind: "matrix";
+            columns: {
+                id: string;
+                label: string;
+            }[];
+            rows: {
+                id: string;
+                label: string;
+                counts: number[];
+            }[];
+        } | {
+            fieldId: string;
+            label: string;
+            type: components["schemas"]["FieldType"];
+            archived: boolean;
+            answered: number;
+            /** @constant */
+            kind: "products";
+            currency: string;
+            products: {
+                id: string;
+                label: string;
+                quantity: number;
+                amount: number;
+            }[];
+            total: number;
         } | {
             fieldId: string;
             label: string;
@@ -2899,6 +3395,96 @@ export interface operations {
             };
         };
     };
+    putWorkspacesWorkspaceIdBrandkit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    brandKit: components["schemas"]["BrandKit"] | null;
+                    /** @default false */
+                    applyToAll?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            workspace: components["schemas"]["Workspace"];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getWorkspacesWorkspaceIdMembers: {
         parameters: {
             query?: never;
@@ -3700,8 +4286,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @default Untitled form */
                     title?: string;
+                    templateId?: string;
                     description?: string | null;
                     type?: string | null;
                 };
@@ -4045,6 +4631,94 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FormSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            form: components["schemas"]["Form"];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putFormsFormIdPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string | null;
+                };
             };
         };
         responses: {
@@ -4912,6 +5586,364 @@ export interface operations {
             };
         };
     };
+    getWorkspacesWorkspaceIdTemplates: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            templates: components["schemas"]["TemplateSummary"][];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postWorkspacesWorkspaceIdTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    formId: string;
+                    name: string;
+                    description?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            template: components["schemas"]["TemplateSummary"];
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspacesWorkspaceIdTemplatesTemplateId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            template: components["schemas"]["Template"];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteWorkspacesWorkspaceIdTemplatesTemplateId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            deleted: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postPublicFormsSlugPartial: {
         parameters: {
             query?: never;
@@ -4929,6 +5961,7 @@ export interface operations {
                         [key: string]: unknown;
                     };
                     referrer?: string;
+                    accessToken?: string;
                 };
             };
         };
@@ -5062,6 +6095,11 @@ export interface operations {
                     turnstileToken?: string;
                     referrer?: string;
                     visitorId?: string;
+                    accessToken?: string;
+                    emailToken?: string;
+                    deviceId?: string;
+                    language?: string;
+                    resumeToken?: string;
                 };
             };
         };
@@ -5081,6 +6119,15 @@ export interface operations {
             };
             /** @description Bad request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5108,6 +6155,626 @@ export interface operations {
             };
             /** @description Gone (form closed) */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicFormsSlugUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["UnlockedForm"];
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone (form closed) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicFormsSlugVerifyemail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    accessToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted (queued) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            sent: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone (form closed) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicFormsSlugVerifyemailConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            emailToken: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicFormsSlugResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    answers: {
+                        [key: string]: unknown;
+                    };
+                    language?: string;
+                    accessToken?: string;
+                    resumeToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone (form closed) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicFormsSlugResumeOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    accessToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["SavedAnswers"];
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Gone (form closed) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postWorkspacesWorkspaceIdAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fileName: string;
+                    contentType: string;
+                    size: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["UploadTicket"];
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postWorkspacesWorkspaceIdAssetsFileIdConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            fileId: string;
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5316,6 +6983,7 @@ export interface operations {
                     /** @default application/octet-stream */
                     contentType?: string;
                     size: number;
+                    accessToken?: string;
                 };
             };
         };

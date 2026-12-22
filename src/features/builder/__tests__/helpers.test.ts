@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
 import { progressPercent } from "@/features/renderer/progress"
 import { describeCounts, moveCounts } from "@/features/responses/counts"
@@ -7,6 +8,7 @@ import { firstSteps } from "../lib/first-steps"
 
 const many = Array.from({ length: 15 }, (_, i) => `q${i}`)
 const def: FormDefinition = {
+  ...emptyDefinition(),
   pages: [{ id: "p1", fieldIds: ["head", ...many, "secret", "cv"] }],
   fields: {
     head: { id: "head", type: "heading", label: "Welcome" },
@@ -31,7 +33,7 @@ describe("first steps", () => {
   it("follows the form itself", () => {
     const done = (d: FormDefinition, publishedVersion: number | null, shared: boolean) =>
       firstSteps(d, { publishedVersion }, { designed: false, shared }).filter((s) => s.done).map((s) => s.id)
-    const onlyHeading: FormDefinition = { pages: [{ id: "p1", fieldIds: ["head"] }], fields: { head: def.fields.head! }, logic: [] }
+    const onlyHeading: FormDefinition = { ...emptyDefinition(), pages: [{ id: "p1", fieldIds: ["head"] }], fields: { head: def.fields.head! }, logic: [] }
     expect(done(onlyHeading, null, false)).toEqual([])
     expect(done(def, 1, true)).toEqual(["questions", "publish", "share"])
   })

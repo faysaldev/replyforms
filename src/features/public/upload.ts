@@ -5,11 +5,11 @@ import type { UploadFn } from "@/features/renderer/upload-context"
  * Respondent upload: ask the API for a presigned PUT, then send the bytes straight to object
  * storage with XMLHttpRequest (fetch has no upload progress). Returns the uploadId to submit.
  */
-export function createUploader(slug: string): UploadFn {
+export function createUploader(slug: string, accessToken?: string): UploadFn {
   return async (fieldId, file, onProgress, signal) => {
     const contentType = file.type || "application/octet-stream"
     const ticket = await unwrap(
-      api.POST("/public/forms/{slug}/uploads", { params: { path: { slug } }, body: { fieldId, fileName: file.name, contentType, size: file.size } }),
+      api.POST("/public/forms/{slug}/uploads", { params: { path: { slug } }, body: { fieldId, fileName: file.name, contentType, size: file.size, accessToken } }),
     )
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest()

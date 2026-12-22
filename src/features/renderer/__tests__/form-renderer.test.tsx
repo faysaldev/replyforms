@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
 import { FormRenderer } from "../form-renderer"
 
@@ -17,6 +18,7 @@ beforeAll(() => {
 afterEach(cleanup)
 
 const def: FormDefinition = {
+  ...emptyDefinition(),
   pages: [
     { id: "p1", fieldIds: ["name", "mail", "demo"] },
     { id: "p2", fieldIds: ["extra"] },
@@ -86,5 +88,41 @@ describe("FormRenderer", () => {
     await user.click(screen.getByRole("button", { name: "Yes, clear them" }))
     expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("")
     expect(onDiscard).toHaveBeenCalledOnce()
+  })
+
+  const short: FormDefinition = {
+    ...emptyDefinition("page"),
+    pages: [{ id: "page", fieldIds: ["name", "team"] }],
+    fields: {
+      name: { id: "name", type: "short_text", label: "Name", required: true },
+      team: { id: "team", type: "short_text", label: "Team, {{name|you}}" },
+    },
+  }
+
+  it("shows one question at a time and pipes earlier answers", async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue({ title: "Done" })
+    render(<FormRenderer title="T" definition={short} layout="focus" onSubmit={onSubmit} />)
+    expect(screen.queryByLabelText(/Team/)).toBeNull()
+    await user.type(screen.getByLabelText(/Name/), "Ann{Enter}")
+    await user.type(await screen.findByLabelText("Team, Ann"), "Ops")
+    await user.click(screen.getByRole("button", { name: "Submit" }))
+    await screen.findByText("Done")
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ name: "Ann", team: "Ops" })
+  })
+
+  it("starts from the link's answers, and a saved draft wins over them", async () => {
+    render(<FormRenderer title="T" definition={short} initialValues={{ name: "Link", team: "Red" }} loadDraft={async () => ({ name: "Draft" })} onSubmit={vi.fn()} />)
+    await waitFor(() => expect((screen.getByLabelText(/Name/) as HTMLInputElement).value).toBe("Draft"))
+  })
+
+  it("shows the quiz result", async () => {
+    const user = userEvent.setup()
+    const quiz = { score: 1, max: 2, percent: 50, passed: false, questions: [] }
+    render(<FormRenderer title="T" definition={short} onSubmit={vi.fn().mockResolvedValue({ title: "Marked", quiz })} />)
+    await user.type(screen.getByLabelText(/Name/), "Ann")
+    await user.click(screen.getByRole("button", { name: "Submit" }))
+    await screen.findByText("Marked")
+    expect(document.body.textContent).toMatch(/1.*2/)
   })
 })

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
+import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
 import { addField, addPage, removePage, updateField } from "../lib/definition"
 import { createBuilderStore, currentPageId, isDirty } from "../store"
 
-const empty: FormDefinition = { pages: [{ id: "p1", fieldIds: [] }], fields: {}, logic: [] }
+const empty: FormDefinition = emptyDefinition("p1")
 
 describe("builder store", () => {
   it("tracks dirtiness and supports undo / redo", () => {
