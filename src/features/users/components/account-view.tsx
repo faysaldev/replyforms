@@ -16,6 +16,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useLogout } from "@/features/auth/api"
 import { newPassword } from "@/features/auth/schemas"
+import { NotificationPreferencesCard } from "@/features/notifications/components/preferences-card"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
@@ -159,8 +160,9 @@ function SessionsCard() {
 export function AccountView() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader title="Account" description="Your profile, password and sessions." />
+      <PageHeader title="Account" description="Your profile, notifications, password and sessions." />
       <ProfileCard />
+      <NotificationPreferencesCard />
       <PasswordCard />
       <SessionsCard />
     </div>

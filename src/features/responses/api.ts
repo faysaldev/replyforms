@@ -3,10 +3,19 @@
 import { useInfiniteQuery, useMutation, useQuery, type QueryClient } from "@tanstack/react-query"
 import { api, unwrap } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
+import { fileNameOf, saveBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
 import type { ResponseFilters } from "./types"
 
-const clean = (f: ResponseFilters) => ({ status: f.status, from: f.from || undefined, to: f.to || undefined, q: f.q || undefined })
+const clean = (f: ResponseFilters): ResponseFilters => ({
+  status: f.status,
+  from: f.from || undefined,
+  to: f.to || undefined,
+  q: f.q || undefined,
+  stage: f.stage,
+  tag: f.tag || undefined,
+  assignee: f.assignee || undefined,
+})
 
 export function useSubmissions(formId: string, filters: ResponseFilters) {
   return useInfiniteQuery({
@@ -66,19 +75,28 @@ export async function downloadCsv(formId: string, filters: ResponseFilters): Pro
   })
   if (response.status === 413) return { kind: "too-large", message: ApiError.from(error, 413).message }
   if (error !== undefined || !data) throw ApiError.from(error, response.status)
-  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "responses.csv"
-  const href = URL.createObjectURL(data as Blob)
-  const a = Object.assign(document.createElement("a"), { href, download: name })
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(href), 10_000)
+  saveBlob(data as Blob, fileNameOf(response, "responses.csv"))
   return { kind: "downloaded", rows: Number(response.headers.get("x-total-count") ?? 0) }
+}
+
+/** One response as a PDF: our layout, or the workspace's own form filled in. */
+export async function downloadPdf(submissionId: string, variant: "standard" | "filled") {
+  const { data, error, response } = await api.GET("/submissions/{submissionId}/pdf", { params: { path: { submissionId }, query: { variant } }, parseAs: "blob" })
+  if (error !== undefined || !data) throw ApiError.from(error, response.status)
+  saveBlob(data as unknown as Blob, fileNameOf(response, "response.pdf"))
+}
+
+export interface ExportRequest {
+  filters: ResponseFilters
+  /** pdf: one file per response, in a ZIP. */
+  format: "csv" | "pdf"
+  ids?: string[]
 }
 
 export function useStartExport(formId: string) {
   return useMutation({
-    mutationFn: (filters: ResponseFilters) => unwrap(api.POST("/forms/{formId}/exports", { params: { path: { formId } }, body: clean(filters) })),
+    mutationFn: ({ filters, format, ids }: ExportRequest) =>
+      unwrap(api.POST("/forms/{formId}/exports", { params: { path: { formId } }, body: { ...clean(filters), format, ids } })),
   })
 }
 

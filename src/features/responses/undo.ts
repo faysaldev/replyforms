@@ -46,7 +46,12 @@ function deleteWithUndo(qc: QueryClient, formId: string, rows: Row[]) {
   const ids = rows.map((r) => r.id)
   setHidden(ids, true)
   void qc.cancelQueries({ queryKey: queryKeys.submissionCounts(formId) })
-  patchCounts(qc, formId, rows.map((r) => r.status), null)
+  patchCounts(
+    qc,
+    formId,
+    rows.map((r) => r.status),
+    null,
+  )
 
   let settled = false
   const settle = () => {
@@ -111,12 +116,30 @@ async function setSpam(qc: QueryClient, formId: string, rows: Row[], spam: boole
   const ids = changing.map((r) => r.id)
   await qc.cancelQueries({ queryKey: queryKeys.submissions(formId) })
   patchLists(qc, formId, new Set(ids), to)
-  patchCounts(qc, formId, changing.map((r) => r.status), to)
+  patchCounts(
+    qc,
+    formId,
+    changing.map((r) => r.status),
+    to,
+  )
   try {
     await bulk(formId, ids, spam ? "spam" : "not_spam")
     const done = spam ? `${label(ids.length)} marked as spam` : `${label(ids.length)} moved back to Responses`
     if (undoable) {
-      toast.success(done, { duration: UNDO_MS, action: { label: "Undo", onClick: () => void setSpam(qc, formId, ids.map((id) => ({ id, status: to })), !spam, false) } })
+      toast.success(done, {
+        duration: UNDO_MS,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void setSpam(
+              qc,
+              formId,
+              ids.map((id) => ({ id, status: to })),
+              !spam,
+              false,
+            ),
+        },
+      })
     }
   } catch (e) {
     toast.error(errorMessage(e))

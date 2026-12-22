@@ -28,6 +28,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
+import { useUnread } from "@/features/notifications/api"
 import { workspacePath } from "@/lib/navigation"
 import { WorkspaceContext, useWorkspace, useWorkspaceState } from "../context"
 import { NavUser } from "./nav-user"
@@ -43,13 +44,15 @@ interface NavItem {
   tab?: string
   /** Also active on nested routes (e.g. the builder under /forms). */
   prefix?: boolean
+  /** Shows how many notifications are unread. */
+  unread?: boolean
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
   {
     items: [
       { label: "Home", icon: HomeIcon, href: "" },
-      { label: "Notifications", icon: BellIcon },
+      { label: "Notifications", icon: BellIcon, href: "/notifications", unread: true },
       { label: "Tasks", icon: ListTodoIcon },
     ],
   },
@@ -58,7 +61,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: "Forms", icon: FileTextIcon, href: "/forms", prefix: true },
       { label: "Templates", icon: LayoutTemplateIcon, href: "/templates" },
-      { label: "Automations", icon: BotIcon },
+      { label: "Automations", icon: BotIcon, href: "/automations" },
     ],
   },
   { label: "Contacts", items: [{ label: "Leads", icon: ContactIcon }] },
@@ -84,6 +87,7 @@ export function AppSidebar() {
 
 function ReadySidebar() {
   const { workspace } = useWorkspace()
+  const unread = useUnread().data ?? 0
   const pathname = usePathname()
   const tab = useSearchParams().get("tab") ?? "general"
 
@@ -107,6 +111,7 @@ function ReadySidebar() {
               <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.label}>
+                    {item.unread && unread > 0 && <SidebarMenuBadge>{unread > 99 ? "99+" : unread}</SidebarMenuBadge>}
                     {item.href !== undefined ? (
                       <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
                         <Link href={workspacePath(workspace.slug, item.href) + (item.tab ? `?tab=${item.tab}` : "")}>

@@ -1,0 +1,40 @@
+"use client"
+
+import { SettingsIcon } from "lucide-react"
+import Link from "next/link"
+import { PageHeader } from "@/components/app/page-header"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { useWorkspace } from "@/features/workspaces/context"
+import { workspacePath } from "@/lib/navigation"
+import { useMarkRead, useUnread } from "../api"
+import { NotificationList } from "./notification-list"
+
+export function NotificationsView() {
+  const { workspace } = useWorkspace()
+  const unread = useUnread().data ?? 0
+  const markRead = useMarkRead()
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <PageHeader
+        title="Notifications"
+        description="From all your workspaces. Kept for 90 days."
+        actions={
+          <>
+            <Button variant="outline" disabled={unread === 0} onClick={() => markRead.mutate(undefined)}>
+              Mark all as read
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={workspacePath(workspace.slug, "/account#notifications")}>
+                <SettingsIcon data-icon="inline-start" /> Preferences
+              </Link>
+            </Button>
+          </>
+        }
+      />
+      <Card className="gap-0 overflow-hidden py-0">
+        <NotificationList all />
+      </Card>
+    </div>
+  )
+}

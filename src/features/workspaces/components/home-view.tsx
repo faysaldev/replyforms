@@ -5,7 +5,6 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/app/page-header"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useResendVerification } from "@/features/auth/api"
@@ -19,29 +18,22 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
 }
 
-function StartCard({ icon: Icon, title, description, href, soon }: { icon: LucideIcon; title: string; description: string; href?: string; soon?: boolean }) {
-  const body = (
-    <Card className="h-full transition-colors group-hover:border-foreground/20 group-aria-disabled:opacity-60">
-      <CardHeader>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="inline-flex size-9 items-center justify-center rounded-lg border bg-muted/50">
-            <Icon className="size-4" />
-          </span>
-          {soon ? <Badge variant="secondary">Coming soon</Badge> : <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />}
-        </div>
-        <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-    </Card>
-  )
-  return href && !soon ? (
+function StartCard({ icon: Icon, title, description, href }: { icon: LucideIcon; title: string; description: string; href: string }) {
+  return (
     <Link href={href} className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {body}
+      <Card className="h-full transition-colors group-hover:border-foreground/20">
+        <CardHeader>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="inline-flex size-9 items-center justify-center rounded-lg border bg-muted/50">
+              <Icon className="size-4" />
+            </span>
+            <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
+      </Card>
     </Link>
-  ) : (
-    <div className="group" aria-disabled>
-      {body}
-    </div>
   )
 }
 

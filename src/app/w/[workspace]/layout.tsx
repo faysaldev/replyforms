@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { NotificationBell } from "@/features/notifications/components/notification-bell"
 import { AppSidebar } from "@/features/workspaces/components/app-sidebar"
 import { SidebarSkeleton } from "@/features/workspaces/components/skeletons"
 import { WorkspaceShell } from "@/features/workspaces/components/workspace-shell"
@@ -18,6 +19,11 @@ export default function WorkspaceLayout({ children }: LayoutProps<"/w/[workspace
       title={
         <Suspense fallback={<Skeleton className="h-4 w-40" />}>
           <WorkspaceTitle />
+        </Suspense>
+      }
+      actions={
+        <Suspense fallback={null}>
+          <NotificationBell />
         </Suspense>
       }
     >

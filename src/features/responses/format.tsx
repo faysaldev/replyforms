@@ -121,7 +121,16 @@ function AnswerTable({ column, value }: { column: ResponseColumn; value: Record<
   const price = (id: string) => column.options.find((o) => o.id === id)?.value ?? 0
   const rows = products
     ? Object.entries(value).map(([id, n]) => ({ id, label: `${Number(n)} × ${labelOf(column, id)}`, text: money(Number(n) * price(id), currency) }))
-    : column.rows.filter((r) => value[r.id] !== undefined).map((r) => ({ id: r.id, label: r.label, text: [value[r.id]].flat().map((id) => labelOf(column, id)).join(", ") }))
+    : column.rows
+        .filter((r) => value[r.id] !== undefined)
+        .map((r) => ({
+          id: r.id,
+          label: r.label,
+          text: [value[r.id]]
+            .flat()
+            .map((id) => labelOf(column, id))
+            .join(", "),
+        }))
   return (
     <table className="w-full text-sm">
       <tbody>
@@ -140,7 +149,12 @@ function AnswerTable({ column, value }: { column: ResponseColumn; value: Record<
             <th scope="row" className="py-1.5 text-left font-medium">
               Total
             </th>
-            <td className="py-1.5 text-right tabular-nums">{money(Object.entries(value).reduce((sum, [id, n]) => sum + Number(n) * price(id), 0), currency)}</td>
+            <td className="py-1.5 text-right tabular-nums">
+              {money(
+                Object.entries(value).reduce((sum, [id, n]) => sum + Number(n) * price(id), 0),
+                currency,
+              )}
+            </td>
           </tr>
         </tfoot>
       )}
