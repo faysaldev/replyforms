@@ -10,7 +10,7 @@ import { api, unwrap } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
 import type { PublicForm } from "@/lib/api/server"
 
-function Screen({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+export function Screen({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center">
       {icon}

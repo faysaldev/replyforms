@@ -14,6 +14,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useForm } from "@/features/forms/api"
 import { FormPageHeader } from "@/features/forms/components/form-page-header"
 import { PdfSettingsDialog } from "@/features/pdf/components/pdf-settings-dialog"
 import { useWorkspace } from "@/features/workspaces/context"
@@ -65,6 +66,7 @@ export function ResponsesView() {
   const { status } = filters
   const reviewer = can("REVIEWER")
   const list = useSubmissions(formId, filters)
+  const form = useForm(formId)
   const counts = useSubmissionCounts(formId).data
   const hidden = useHiddenResponses()
   const loaded = useMemo(() => list.data?.pages.flatMap((p) => p.submissions) ?? [], [list.data])
@@ -305,7 +307,9 @@ export function ResponsesView() {
                               : status === "spam"
                                 ? "No spam. Nice."
                                 : status === "partial"
-                                  ? "No unfinished responses. Turn on “Save unfinished responses” in Form settings to collect them."
+                                  ? form.data?.settings.savePartials
+                                    ? "No unfinished responses right now. They show up here when someone starts the form and leaves."
+                                    : "Unfinished responses aren't saved. Turn on “Save unfinished responses” in Form settings to collect them."
                                   : "No responses yet"}
                           </p>
                           {!filtered && status === "complete" && (

@@ -1,6 +1,6 @@
 "use client"
 
-import { BotIcon, InboxIcon, MessageSquareTextIcon, PlugIcon, UserCheckIcon, type LucideIcon } from "lucide-react"
+import { AlarmClockIcon, BotIcon, InboxIcon, ListTodoIcon, MessageSquareTextIcon, PlugIcon, StampIcon, UserCheckIcon, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils"
 import { useMarkRead, useNotifications, type Notification } from "../api"
 import { describeNotification } from "../describe"
 
-const ICONS: Record<Notification["type"], LucideIcon> = { response: InboxIcon, assigned: UserCheckIcon, note: MessageSquareTextIcon, automation: BotIcon, integration: PlugIcon }
+const ICONS: Record<Notification["type"], LucideIcon> = { response: InboxIcon, assigned: UserCheckIcon, note: MessageSquareTextIcon, automation: BotIcon, integration: PlugIcon, task: ListTodoIcon, task_due: AlarmClockIcon, approval: StampIcon, approval_done: StampIcon }
 
 function Row({ notification: n, onOpen }: { notification: Notification; onOpen: () => void }) {
-  const { title, detail, href } = describeNotification(n)
+  const { title, detail, href, repeats } = describeNotification(n)
   const Icon = ICONS[n.type]
   const body = (
     <>
@@ -25,6 +25,7 @@ function Row({ notification: n, onOpen }: { notification: Notification; onOpen: 
         <span className="text-xs text-muted-foreground">
           {formatRelative(n.createdAt)}
           {n.workspace && ` · ${n.workspace.name}`}
+          {repeats && ` · ${n.count.toLocaleString("en")} times`}
         </span>
       </span>
       {!n.read && (

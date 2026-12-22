@@ -11,14 +11,16 @@ export class ApiError extends Error {
     readonly code: ErrorCode,
     message: string,
     readonly details: FieldIssue[] = [],
+    /** Seconds the server asked us to wait. */
+    readonly retryAfter?: number,
   ) {
     super(message)
     this.name = "ApiError"
   }
 
-  static from(body: unknown, status: number): ApiError {
+  static from(body: unknown, status: number, retryAfter?: number): ApiError {
     const error = (body as { error?: ErrorBody } | undefined)?.error
-    if (error) return new ApiError(status, error.code, error.message, error.details ?? [])
+    if (error) return new ApiError(status, error.code, error.message, error.details ?? [], retryAfter)
     return new ApiError(status, "INTERNAL_ERROR", "Something went wrong. Please try again.")
   }
 

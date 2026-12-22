@@ -11,7 +11,9 @@ export type Funnel = components["schemas"]["AnalyticsFunnel"]
 export type Audience = components["schemas"]["AnalyticsAudience"]
 export type QuestionSummary = components["schemas"]["QuestionSummary"]
 
-const opts = (formId: string, range: Range) => ({ params: { path: { formId }, query: { range } } })
+/** Days start and end where the reader is. */
+export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const opts = (formId: string, range: Range) => ({ params: { path: { formId }, query: { range, timeZone } } })
 
 export const useOverview = (formId: string, range: Range) =>
   useQuery({

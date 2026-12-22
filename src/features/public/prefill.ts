@@ -1,6 +1,12 @@
 import type { FieldType, FormDefinition, FormField } from "@/features/forms/types"
 import type { Answers } from "@/features/logic/engine"
 
+/** Questions that can be filled from the link (server: PREFILLABLE_TYPES). */
+export const PREFILLABLE_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+  "short_text", "long_text", "email", "phone", "number", "currency", "url", "single_choice", "multi_choice", "dropdown",
+  "multi_select", "picture_choice", "rating", "scale", "nps", "date", "time",
+])
+
 const MAX_TEXT = 500
 const LONG_TEXT = 5000
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -59,7 +65,7 @@ export function prefillValue(def: FormDefinition, field: FormField, values: stri
 
 /**
  * Answers in the link: ?utm_source=newsletter fills the hidden field named "utm_source",
- * ?name=Ann the question whose link name is "name".
+ * ?name=Ann the question whose link name is "name". Without a link name, a question's id works.
  */
 export function valuesFromLink(def: FormDefinition, params: Pick<URLSearchParams, "getAll">): { hidden: Record<string, string>; visible: Answers } {
   const hidden: Record<string, string> = {}
@@ -68,8 +74,8 @@ export function valuesFromLink(def: FormDefinition, params: Pick<URLSearchParams
     if (field.type === "hidden") {
       const value = field.label ? params.getAll(field.label)[0] : undefined
       if (value) hidden[field.id] = value.slice(0, MAX_TEXT)
-    } else if (field.prefillKey) {
-      const value = prefillValue(def, field, params.getAll(field.prefillKey))
+    } else if (PREFILLABLE_TYPES.has(field.type)) {
+      const value = prefillValue(def, field, params.getAll(field.prefillKey || field.id))
       if (value !== undefined) visible[field.id] = value
     }
   }

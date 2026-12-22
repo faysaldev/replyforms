@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
 import { FormRenderer } from "../form-renderer"
+import { ThankYouScreen } from "../thank-you-screen"
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn()
@@ -52,6 +53,19 @@ describe("FormRenderer", () => {
     await waitFor(() => expect(alerts()).toHaveLength(2)) // name and demo are still empty
   })
 
+  it("names a group of options after its question", () => {
+    render(<FormRenderer title="T" definition={def} />)
+    expect(screen.getByRole("radiogroup", { name: /Demo\?/ })).toBeTruthy()
+  })
+
+  it("confirms the response when the thank-you screen only has a title", () => {
+    render(<ThankYouScreen title="Small project" />)
+    expect(screen.getByText("Your response has been recorded.")).toBeTruthy()
+    cleanup()
+    render(<ThankYouScreen title="Small project" message="Talk soon" />)
+    expect(screen.queryByText("Your response has been recorded.")).toBeNull()
+  })
+
   it("keeps a radio option chosen when it is clicked again", async () => {
     const user = userEvent.setup()
     render(<FormRenderer title="T" definition={def} />)
@@ -68,11 +82,13 @@ describe("FormRenderer", () => {
     render(<FormRenderer title="T" definition={def} />)
     expect(screen.getByText("0%")).toBeTruthy()
     await user.type(screen.getByLabelText(/Name/), "Ann")
+    expect(screen.getByText("11%")).toBeTruthy() // one of the three questions on the first of three pages
     await user.type(screen.getByLabelText(/Email/), "ann@example.com")
     await user.click(screen.getByText("No"))
+    expect(screen.getByText("33%")).toBeTruthy()
     await user.click(screen.getByRole("button", { name: "Next" }))
-    await screen.findByLabelText("Bye")
-    expect(screen.getByText("67%")).toBeTruthy()
+    await user.type(await screen.findByLabelText("Bye"), "x")
+    expect(screen.getByText("100%")).toBeTruthy()
   })
 
   it("asks before clearing answers", async () => {

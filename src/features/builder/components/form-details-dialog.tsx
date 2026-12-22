@@ -13,10 +13,13 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { ApprovalTab } from "@/features/approvals/components/approval-tab"
 import { useUpdateFormMeta, useUpdateFormSettings } from "@/features/forms/api"
 import { FORM_TYPES } from "@/features/forms/types"
+import en from "@/features/i18n/messages/en"
 import { isRedirectUrl } from "@/features/logic/validate"
 import { handleFormError } from "@/lib/forms"
+import { PaymentTab } from "@/features/payments/components/payment-tab"
 import { useBuilderContext } from "../context"
 import { useBuilder } from "../store"
 import { useReportDirty, type TabId, type TabProps } from "./settings-tab"
@@ -128,6 +131,7 @@ function ResponsesTab({ onDirty }: TabProps) {
       savePartials: s.savePartials ?? false,
     },
   })
+  const title = useWatch({ control: settings.control, name: "thankYouTitle" })
   useReportDirty("responses", settings.formState.isDirty, onDirty)
   const opt = (v: string) => v.trim() || undefined
 
@@ -194,6 +198,7 @@ function ResponsesTab({ onDirty }: TabProps) {
                   onChange={field.onChange}
                   onBlur={field.onBlur}
                 />
+                {!field.value.trim() && title.trim() && <FieldDescription>Left empty, people read “{en.recorded}” under your title.</FieldDescription>}
                 {def.endings.length > 0 && <FieldDescription>Shown when none of your endings match (Logic → Endings).</FieldDescription>}
               </Field>
             )}
@@ -359,10 +364,12 @@ const TABS: { id: TabId; label: string; Panel: (props: TabProps) => ReactNode }[
   { id: "responses", label: "After submit", Panel: ResponsesTab },
   { id: "emails", label: "Emails", Panel: EmailsTab },
   { id: "access", label: "Access", Panel: AccessTab },
+  { id: "approval", label: "Approval", Panel: ApprovalTab },
+  { id: "payment", label: "Payment", Panel: PaymentTab },
   { id: "sharing", label: "Sharing", Panel: SharingTab },
   { id: "data", label: "Tracking & data", Panel: DataTab },
 ]
-const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false, access: false, sharing: false, data: false }
+const CLEAN: Record<TabId, boolean> = { details: false, responses: false, emails: false, access: false, sharing: false, data: false, approval: false, payment: false }
 
 /** ⚙ Form settings: details, what happens on submit, and the confirmation email. */
 export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -379,16 +386,16 @@ export function FormDetailsDialog({ open, onOpenChange }: { open: boolean; onOpe
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Form settings</DialogTitle>
-            <DialogDescription>Details, the thank-you screen, emails, who can respond, how the link looks, and tracking.</DialogDescription>
+            <DialogDescription>Details, the thank-you screen, emails, who can respond, approval, payment, how the link looks, and tracking.</DialogDescription>
           </DialogHeader>
           <Tabs className="min-w-0" defaultValue="details">
-            <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden">
+            <TabsList className="w-full h-auto max-w-full flex-wrap justify-start gap-0.5 group-data-horizontal/tabs:h-auto *:h-7 *:flex-none">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id}>
                   {t.label}
                   {unsaved[t.id] && (
                     <span className="size-1.5 rounded-full bg-amber-500">
-                      <span className="sr-only">(unsaved changes)</span>
+                      <span className="sr-only">(settings not saved yet)</span>
                     </span>
                   )}
                 </TabsTrigger>

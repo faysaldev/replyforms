@@ -4,7 +4,8 @@ import type { FormDefinition } from "@/features/forms/types"
 import { integrationName } from "@/features/integrations/catalog"
 import type { Integration } from "@/features/integrations/api"
 import { conditionsText } from "@/features/logic/sentence"
-import type { Automation, AutomationAction } from "./api"
+import { leadStageOf } from "@/features/leads/types"
+import type { Automation, AutomationAction, AutomationTrigger } from "./api"
 
 export const ACTION_LABELS: Record<AutomationAction["type"], string> = {
   notify: "Notify people in the app",
@@ -13,7 +14,18 @@ export const ACTION_LABELS: Record<AutomationAction["type"], string> = {
   tag: "Add tags",
   stage: "Set the stage",
   assign: "Assign to someone",
+  task: "Add a task",
+  lead: "Update the contact",
+  approval: "Ask for approval",
 }
+
+export const TRIGGERS: { id: AutomationTrigger; label: string; every: string }[] = [
+  { id: "response.created", label: "a response arrives", every: "Every response" },
+  { id: "approval.approved", label: "a response is approved", every: "Every approved response" },
+  { id: "approval.rejected", label: "a response is rejected", every: "Every rejected response" },
+  { id: "payment.paid", label: "a payment arrives", every: "Every paid response" },
+]
+export const triggerOf = (id: AutomationTrigger) => TRIGGERS.find((t) => t.id === id)!
 
 interface Names {
   def?: FormDefinition
@@ -42,19 +54,27 @@ function actionText(a: AutomationAction, { def, people = [], integrations = [] }
       return `move to ${stageOf(a.stage).label}`
     case "assign":
       return `assign to ${person(a.userId)}`
+    case "task":
+      return `add the task “${a.title}”${a.userId ? ` for ${person(a.userId)}` : ""}`
+    case "lead":
+      return [a.stage ? `move the contact to ${leadStageOf(a.stage).label}` : "", a.userId ? `give the contact to ${person(a.userId)}` : "", a.tags.length ? `tag the contact ${a.tags.map((t) => `“${t}”`).join(", ")}` : ""].filter(Boolean).join(", ")
+    case "approval":
+      return "ask for approval"
     case "notify":
       return `notify ${a.userIds.length ? a.userIds.map(person).join(", ") : "everyone"}`
   }
 }
 
 /** When “Role” is “Manager”: tag “lead”, then assign to Sam. */
-export function automationSentence(a: Pick<Automation, "conditions" | "actions">, names: Names): string {
+export function automationSentence(a: Pick<Automation, "trigger" | "conditions" | "actions">, names: Names): string {
   const { items, match } = a.conditions
+  const { every, label } = triggerOf(a.trigger)
+  const start = a.trigger === "response.created" ? "When" : `When ${label} and`
   const when =
     items.length === 0
-      ? "Every response"
+      ? every
       : names.def
-        ? `When ${conditionsText(names.def, { match, conditions: items })}`
-        : `When ${items.length === 1 ? "a condition is" : `${match} of ${items.length} conditions are`} met`
+        ? `${start} ${conditionsText(names.def, { match, conditions: items })}`
+        : `${start} ${items.length === 1 ? "a condition is" : `${match} of ${items.length} conditions are`} met`
   return `${when}: ${a.actions.map((x) => actionText(x, names)).join(", then ")}.`
 }

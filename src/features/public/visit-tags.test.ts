@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Tracking } from "./visit-tags"
 
-const w = window as unknown as { dataLayer?: IArguments[]; gtag?: unknown; fbq?: { queue: unknown[][] }; _fbq?: unknown }
+const w = window as unknown as { dataLayer?: IArguments[]; gtag?: unknown; fbq?: { queue: unknown[][] }; _fbq?: unknown; ffTagManager?: boolean }
 const scripts = () => [...document.head.querySelectorAll("script")].map((s) => new URL(s.src).host)
 let tags: typeof import("./visit-tags")
 
@@ -13,9 +13,9 @@ beforeEach(async () => {
 })
 afterEach(() => {
   document.head.innerHTML = ""
-  for (const key of ["dataLayer", "gtag", "fbq", "_fbq"] as const) delete w[key]
+  for (const key of ["dataLayer", "gtag", "fbq", "_fbq", "ffTagManager"] as const) delete w[key]
 })
-const ids = (patch: Partial<Tracking>): Tracking => ({ googleAnalyticsId: null, metaPixelId: null, askConsent: true, ...patch })
+const ids = (patch: Partial<Tracking>): Tracking => ({ googleAnalyticsId: null, metaPixelId: null, googleTagManagerId: null, askConsent: true, ...patch })
 
 describe("visit counters", () => {
   it("loads nothing without an id, and counts nothing", () => {
@@ -34,6 +34,15 @@ describe("visit counters", () => {
     tags.loadTags(ids({ metaPixelId: "123456789" }))
     expect(w.fbq!.queue.map((c) => c[0])).toEqual(["set", "init", "track"])
     expect(w.fbq!.queue[0]).toEqual(["set", "autoConfig", false, "123456789"])
+  })
+  it("runs Tag Manager only on the customer's own domain", () => {
+    tags.loadTags(ids({ googleTagManagerId: "GTM-TEST12" }))
+    expect(scripts()).toEqual([])
+    expect(tags.trackResponse("Form")).toBe(false)
+    tags.loadTags(ids({ googleTagManagerId: "GTM-TEST12" }), true)
+    expect(scripts()).toEqual(["www.googletagmanager.com"])
+    expect(tags.trackResponse("Form")).toBe(true)
+    expect(w.dataLayer!.at(-1)).toEqual({ event: "form_submitted", form_name: "Form" })
   })
   it("counts a response once per service", () => {
     tags.loadTags(ids({ googleAnalyticsId: "G-TEST1234", metaPixelId: "123456789" }))

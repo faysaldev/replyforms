@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { emptyDefinition } from "@/features/builder/lib/definition"
-import { embedCode, prefilledLink } from "@/features/builder/lib/share"
+import { embedCode, linkFields, prefilledLink } from "@/features/builder/lib/share"
 import type { FormDefinition, FormField } from "@/features/forms/types"
 import { valuesFromLink } from "../prefill"
 
@@ -14,6 +14,8 @@ const fields: FormField[] = [
   { id: "num1", type: "number", label: "Number", prefillKey: "num" },
   { id: "date", type: "date", label: "Date", prefillKey: "date" },
   { id: "priv", type: "short_text", label: "Private" },
+  { id: "secr", type: "short_text", label: "Secret", sensitive: true },
+  { id: "sign", type: "signature", label: "Sign" },
 ]
 const def: FormDefinition = {
   ...emptyDefinition("page"),
@@ -25,8 +27,8 @@ const def: FormDefinition = {
 const read = (query: string) => valuesFromLink(def, new URLSearchParams(query))
 
 describe("answers from the link", () => {
-  it("fills hidden fields and questions with a link name, nothing else", () => {
-    expect(read("utm_source=mail&name=Ann&Private=x&priv=x")).toEqual({ hidden: { src1: "mail" }, visible: { name: "Ann" } })
+  it("fills hidden fields, and questions by their link name or else their id", () => {
+    expect(read("utm_source=mail&name=Ann&Private=x&priv=y&num1=5&sign=z")).toEqual({ hidden: { src1: "mail" }, visible: { name: "Ann", priv: "y" } })
   })
   it("matches options by id or by label in any language", () => {
     expect(read("one=red").visible).toEqual({ one1: "red1" })
@@ -37,6 +39,11 @@ describe("answers from the link", () => {
   it("ignores values that don't fit", () => {
     expect(read("one=green&many=x&nps=11&num=abc&date=tomorrow&name=").visible).toEqual({})
     expect(read("nps=0&num=5&date=2026-05-01").visible).toEqual({ nps1: 0, num1: "5", date: "2026-05-01" })
+  })
+  it("offers every question that can be filled in, without setting anything up", () => {
+    expect(linkFields(def).map((f) => f.id)).toEqual(["src1", "name", "one1", "many", "nps1", "num1", "date", "priv"])
+    const link = prefilledLink("https://x.test/f/a", def, { priv: "y" })
+    expect(read(new URL(link).search).visible).toEqual({ priv: "y" })
   })
   it("reads back what Share → Prefilled link builds", () => {
     const link = prefilledLink("https://x.test/f/a", def, { name: "Ann & Bo", one1: "blu1", src1: "ad" }, "de")

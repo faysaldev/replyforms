@@ -1,6 +1,6 @@
 "use client"
 
-import { ArchiveIcon, ArchiveRestoreIcon, CopyIcon, LayoutTemplateIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { ArchiveIcon, ArchiveRestoreIcon, CopyIcon, LayoutTemplateIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, type ReactNode } from "react"
@@ -26,6 +26,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { useWorkspace } from "@/features/workspaces/context"
 import { useSubmissionCounts } from "@/features/responses/api"
 import { describeCounts } from "@/features/responses/counts"
+import { useMoveForm } from "@/features/folders/api"
+import { FolderDialog } from "@/features/folders/components/folder-dialog"
+import { FormAccessDialog } from "@/features/folders/components/form-access-dialog"
+import { MoveToFolder } from "@/features/folders/components/move-to-folder"
+import { hasRole, type Role } from "@/features/workspaces/roles"
 import { SaveTemplateDialog } from "@/features/templates/components/save-template-dialog"
 import { errorMessage } from "@/lib/api/errors"
 import { workspacePath } from "@/lib/navigation"
@@ -33,8 +38,9 @@ import { useArchiveForm, useDeleteForm, useDuplicateForm, useUnarchiveForm } fro
 import type { FormSummary } from "../types"
 
 /** Row / builder "⋯" menu. `extra` lets the builder add its own items on top. */
-export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormSummary, "id" | "title" | "status">; extra?: ReactNode; afterDelete?: () => void }) {
-  const { workspace, can } = useWorkspace()
+export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormSummary, "id" | "title" | "status" | "folderId" | "role">; extra?: ReactNode; afterDelete?: () => void }) {
+  const { workspace } = useWorkspace()
+  const can = (role: Role) => hasRole(form.role, role)
   const router = useRouter()
   const duplicate = useDuplicateForm()
   const archive = useArchiveForm()
@@ -42,6 +48,9 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
   const del = useDeleteForm(workspace.id)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [savingTemplate, setSavingTemplate] = useState(false)
+  const [access, setAccess] = useState(false)
+  const [newFolder, setNewFolder] = useState(false)
+  const move = useMoveForm(form.id)
   const counts = useSubmissionCounts(form.id, confirmDelete)
   const archived = form.status === "ARCHIVED"
 
@@ -83,6 +92,7 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
               <DropdownMenuItem onSelect={() => setSavingTemplate(true)}>
                 <LayoutTemplateIcon /> Save as template
               </DropdownMenuItem>
+              <MoveToFolder formId={form.id} folderId={form.folderId} onNew={() => setNewFolder(true)} />
               {archived ? (
                 <DropdownMenuItem onSelect={() => unarchive.mutate(form.id, { onSuccess: () => toast.success("Form restored"), onError })}>
                   <ArchiveRestoreIcon /> Unarchive
@@ -94,6 +104,9 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
               )}
             </>
           )}
+          <DropdownMenuItem onSelect={() => setAccess(true)}>
+            <UsersIcon /> Team access
+          </DropdownMenuItem>
           {can("ADMIN") && (
             <>
               <DropdownMenuSeparator />
@@ -106,6 +119,8 @@ export function FormActionsMenu({ form, extra, afterDelete }: { form: Pick<FormS
       </DropdownMenu>
 
       <SaveTemplateDialog form={form} open={savingTemplate} onOpenChange={setSavingTemplate} />
+      <FormAccessDialog formId={form.id} title={form.title} open={access} onOpenChange={setAccess} />
+      <FolderDialog editing={newFolder ? "new" : null} onClose={() => setNewFolder(false)} onSaved={(id) => move.mutate(id, { onSuccess: () => toast.success("Form moved"), onError })} />
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

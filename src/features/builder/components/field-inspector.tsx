@@ -14,7 +14,8 @@ import type { FieldValidation, FormField, LeadMapping } from "@/features/forms/t
 import { newAppointment } from "@/features/logic/appointment"
 import { pipingIssue } from "@/features/logic/piping"
 import { useBuilderContext } from "../context"
-import { CHOICE_TYPES, CURRENCIES, FIELD_REGISTRY, GRADABLE_TYPES, LEAD_MAPPABLE, PLACEHOLDER_TYPES, PREFILLABLE_TYPES, TEXT_TYPES } from "../fields/registry"
+import { PREFILLABLE_TYPES } from "@/features/public/prefill"
+import { CHOICE_TYPES, CURRENCIES, FIELD_REGISTRY, GRADABLE_TYPES, LEAD_MAPPABLE, PLACEHOLDER_TYPES, TEXT_TYPES } from "../fields/registry"
 import { duplicateField, orderedFields, removeField, updateField } from "../lib/definition"
 import { useBuilder, useBuilderStoreApi } from "../store"
 import { AppointmentSettings } from "./appointment-settings"
@@ -367,19 +368,19 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
 
         {PREFILLABLE_TYPES.has(field.type) && (
           <Row
-            label="Fill from the link"
+            label="Name in the link"
             htmlFor={ids.prefill}
             hint={
               field.prefillKey && !LINK_NAME.test(field.prefillKey) ? (
                 <span className="text-destructive">Start with a letter, then letters, numbers and _ only.</span>
               ) : (
                 <>
-                  Optional name for the link, e.g. <code>?{field.prefillKey || "name"}=…</code> fills this question. Share → Link builds it for you.
+                  Optional: a readable name, e.g. <code>?{field.prefillKey || "name"}=…</code>. Share → Prefilled link works without it.
                 </>
               )
             }
           >
-            <Input id={ids.prefill} className="h-8" maxLength={64} placeholder="Off" value={field.prefillKey ?? ""} onChange={(e) => set({ prefillKey: e.target.value.trim() || undefined }, "prefillKey")} />
+            <Input id={ids.prefill} className="h-8" maxLength={64} placeholder="Automatic" value={field.prefillKey ?? ""} onChange={(e) => set({ prefillKey: e.target.value.trim() || undefined }, "prefillKey")} />
           </Row>
         )}
 

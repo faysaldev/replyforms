@@ -26,7 +26,7 @@ export function FirstSteps({ shared, onOpen }: { shared: boolean; onOpen: (step:
     <section aria-labelledby="first-steps" className="shrink-0 border-t p-3">
       <div className="mb-1 flex items-center justify-between pl-2.5">
         <h2 id="first-steps" className="text-xs font-medium text-muted-foreground">
-          First steps · {required.filter((s) => s.done).length} of {required.length}
+          First steps · {steps.filter((s) => s.done).length} of {steps.length}
         </h2>
         <Button
           variant="ghost"

@@ -9,6 +9,7 @@ import {
   LayoutTemplateIcon,
   ListTodoIcon,
   SettingsIcon,
+  StampIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -38,8 +39,8 @@ import { WorkspaceSwitcher } from "./workspace-switcher"
 interface NavItem {
   label: string
   icon: LucideIcon
-  /** Relative to /w/[slug]. Omitted = not built yet (shows a "Soon" badge). */
-  href?: string
+  /** Relative to /w/[slug]. */
+  href: string
   /** Extra query that must match for the item to be active. */
   tab?: string
   /** Also active on nested routes (e.g. the builder under /forms). */
@@ -53,7 +54,8 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: "Home", icon: HomeIcon, href: "" },
       { label: "Notifications", icon: BellIcon, href: "/notifications", unread: true },
-      { label: "Tasks", icon: ListTodoIcon },
+      { label: "Tasks", icon: ListTodoIcon, href: "/tasks" },
+      { label: "Approvals", icon: StampIcon, href: "/approvals" },
     ],
   },
   {
@@ -64,7 +66,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
       { label: "Automations", icon: BotIcon, href: "/automations" },
     ],
   },
-  { label: "Contacts", items: [{ label: "Leads", icon: ContactIcon }] },
+  { label: "Contacts", items: [{ label: "Leads", icon: ContactIcon, href: "/leads" }] },
   {
     label: "Workspace",
     items: [
@@ -92,7 +94,6 @@ function ReadySidebar() {
   const tab = useSearchParams().get("tab") ?? "general"
 
   const isActive = (item: NavItem) => {
-    if (item.href === undefined) return false
     const target = workspacePath(workspace.slug, item.href)
     if (item.prefix) return pathname === target || pathname.startsWith(`${target}/`)
     return pathname === target && (item.tab === undefined || item.tab === tab)
@@ -112,22 +113,12 @@ function ReadySidebar() {
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.label}>
                     {item.unread && unread > 0 && <SidebarMenuBadge className="top-1/2! -translate-y-1/2">{unread > 99 ? "99+" : unread}</SidebarMenuBadge>}
-                    {item.href !== undefined ? (
-                      <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
+                                          <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
                         <Link href={workspacePath(workspace.slug, item.href) + (item.tab ? `?tab=${item.tab}` : "")}>
                           <item.icon />
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
-                    ) : (
-                      <>
-                        <SidebarMenuButton disabled aria-disabled tooltip={`${item.label} (coming soon)`} className="opacity-60">
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </SidebarMenuButton>
-                        <SidebarMenuBadge className="text-[10px] font-normal text-muted-foreground">Soon</SidebarMenuBadge>
-                      </>
-                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

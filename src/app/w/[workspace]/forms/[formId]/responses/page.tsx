@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Responses" }
 
 export default function ResponsesPage() {
   return (
-    <WorkspacePage>
+    <WorkspacePage form>
       <ResponsesView />
     </WorkspacePage>
   )

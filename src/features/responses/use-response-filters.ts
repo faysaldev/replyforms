@@ -1,7 +1,7 @@
 "use client"
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useMemo } from "react"
+import { useUrlParams, useUrlSearch } from "@/hooks/use-url-params"
 import { STAGES, type Layout, type ResponseFilters, type Stage, type StatusFilter } from "./types"
 
 export const DATE_PRESETS = { all: "All time", today: "Today", "7d": "Last 7 days", "30d": "Last 30 days", "90d": "Last 90 days" } as const
@@ -11,41 +11,11 @@ const STATUSES: readonly string[] = ["complete", "partial", "spam", "all"]
 const utcDay = (offsetDays = 0) => new Date(Date.now() - offsetDays * 86_400_000).toISOString().slice(0, 10)
 const presetRange = (p: DatePreset): { from?: string } => (p === "all" ? {} : { from: utcDay(p === "today" ? 0 : Number(p.replace("d", "")) - 1) })
 
-function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
-}
-
 /** What the responses page shows. It all lives in the address, so any view can be shared as a link. */
 export function useResponseFilters() {
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-
-  const setParams = useCallback(
-    (updates: Record<string, string | null | undefined>) => {
-      const next = new URLSearchParams(params)
-      for (const [k, v] of Object.entries(updates)) {
-        if (v) next.set(k, v)
-        else next.delete(k)
-      }
-      const qs = next.toString()
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
-    },
-    [params, pathname, router],
-  )
-
-  const urlQuery = params.get("q") ?? ""
-  const [search, setSearch] = useState(urlQuery)
-  const q = useDebounced(search.trim(), 300)
-  useEffect(() => {
-    if (urlQuery !== q) setParams({ q })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to the debounced search
-  }, [q])
+  const url = useUrlParams()
+  const { params, setParams } = url
+  const { search, setSearch, q } = useUrlSearch(url)
 
   const status = (STATUSES.includes(params.get("status") ?? "") ? params.get("status") : "complete") as StatusFilter
   const preset = ((params.get("range") ?? "all") in DATE_PRESETS ? (params.get("range") ?? "all") : "all") as DatePreset

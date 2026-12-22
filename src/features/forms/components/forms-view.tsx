@@ -1,9 +1,8 @@
 "use client"
 
-import { FileTextIcon, SearchIcon } from "lucide-react"
+import { FileTextIcon, LockIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { PageHeader } from "@/components/app/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,8 +12,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FolderBar } from "@/features/folders/components/folder-bar"
 import { useWorkspace } from "@/features/workspaces/context"
-import { useDebounced } from "@/hooks/use-debounced"
+import { useUrlParams, useUrlSearch } from "@/hooks/use-url-params"
 import { errorMessage } from "@/lib/api/errors"
 import { formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
@@ -33,42 +33,29 @@ const TABS: { value: ListStatus; label: string }[] = [
 
 export function FormsView() {
   const { workspace, can } = useWorkspace()
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
-  const status = (TABS.find((t) => t.value === params.get("status"))?.value ?? "active") as ListStatus
-  const [search, setSearch] = useState(params.get("q") ?? "")
-  const q = useDebounced(search.trim(), 300)
+  const url = useUrlParams()
+  const { params, setParams } = url
+  const { search, setSearch, q } = useUrlSearch(url)
+  const status = TABS.find((t) => t.value === params.get("status"))?.value ?? "active"
+  const folder = params.get("folder") ?? undefined
   const [creating, setCreating] = useState(params.get("new") === "1")
 
-  // Filters live in the URL so the view is shareable and survives reloads.
-  useEffect(() => {
-    const next = new URLSearchParams()
-    if (status !== "active") next.set("status", status)
-    if (q) next.set("q", q)
-    const query = next.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [status, q, pathname, router])
-
-  const forms = useForms(workspace.id, { status, q })
+  const forms = useForms(workspace.id, { status, q, folder })
   const rows = forms.data?.pages.flatMap((p) => p.forms) ?? []
-  const setStatus = (value: string) => {
-    const next = new URLSearchParams(params)
-    if (value === "active") next.delete("status")
-    else next.set("status", value)
-    router.replace(`${pathname}?${next}`, { scroll: false })
-  }
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <PageHeader
         title="Forms"
         description="Build forms, share them, and collect responses."
-        actions={can("EDITOR") && <CreateFormDialog open={creating} onOpenChange={setCreating} />}
+        actions={can("EDITOR") && <CreateFormDialog open={creating} onOpenChange={(open) => {
+                setCreating(open)
+                if (!open && params.has("new")) setParams({ new: null })
+              }} />}
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={status} onValueChange={setStatus}>
+        <Tabs value={status} onValueChange={(v) => setParams({ status: v === "active" ? null : v })}>
           <TabsList>
             {TABS.map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
@@ -90,6 +77,8 @@ export function FormsView() {
         </InputGroup>
       </div>
 
+      <FolderBar value={folder} onChange={(v) => setParams({ folder: v })} />
+
       <Card className="py-0">
         <Table>
           <TableHeader>
@@ -98,7 +87,7 @@ export function FormsView() {
               <TableHead>Status</TableHead>
               <TableHead className="hidden text-right md:table-cell">Questions</TableHead>
               <TableHead className="hidden text-right md:table-cell">Responses</TableHead>
-              <TableHead className="hidden lg:table-cell">Updated</TableHead>
+              <TableHead className="hidden xl:table-cell">Updated</TableHead>
               <TableHead className="w-12 pr-4">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -126,8 +115,8 @@ export function FormsView() {
                     <span className="inline-flex size-11 items-center justify-center rounded-xl border bg-muted/50">
                       <FileTextIcon className="size-5 text-muted-foreground" />
                     </span>
-                    <p className="font-medium">{q ? `No forms match “${q}”` : status === "active" ? "No forms yet" : `No ${TABS.find((t) => t.value === status)?.label.toLowerCase()} forms`}</p>
-                    {!q && status === "active" && can("EDITOR") && (
+                    <p className="font-medium">{q ? `No forms match “${q}”` : folder ? "No forms here" : status === "active" ? "No forms yet" : `No ${TABS.find((t) => t.value === status)?.label.toLowerCase()} forms`}</p>
+                    {!q && !folder && status === "active" && can("EDITOR") && (
                       <Button variant="outline" onClick={() => setCreating(true)}>
                         Create your first form
                       </Button>
@@ -138,11 +127,18 @@ export function FormsView() {
             ) : (
               rows.map((form) => (
                 <TableRow key={form.id} className="group">
-                  <TableCell className="max-w-0 pl-4 sm:max-w-none">
+                  <TableCell className="w-full max-w-0 pl-4 sm:w-auto sm:max-w-none">
                     <Link href={workspacePath(workspace.slug, `/forms/${form.id}/edit`)} className="block truncate font-medium underline-offset-4 hover:underline">
                       {form.title}
                     </Link>
-                    <span className="text-xs text-muted-foreground">{form.type ?? "Form"}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      {form.type ?? "Form"}
+                      {form.restricted && (
+                        <span className="inline-flex items-center gap-1" title="Only chosen people can open it">
+                          · <LockIcon className="size-3" aria-hidden /> Limited access
+                        </span>
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -160,7 +156,7 @@ export function FormsView() {
                       {form.responseCount}
                     </Link>
                   </TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
+                  <TableCell className="hidden text-sm text-muted-foreground xl:table-cell">
                     {formatRelative(form.updatedAt)}
                     {form.updatedBy.name && <> by {form.updatedBy.name}</>}
                   </TableCell>

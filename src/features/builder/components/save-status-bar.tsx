@@ -98,11 +98,11 @@ export function SaveStatusBar({ onOpenPalette }: { onOpenPalette?: () => void })
         )
       default:
         return dirty ? (
-          <span className="text-muted-foreground">Unsaved changes</span>
+          <span className="text-muted-foreground">Form not saved yet</span>
         ) : (
           <>
             <CheckIcon className="size-4 shrink-0 text-emerald-600" />
-            <span className="max-sm:hidden">Changes saved</span>
+            <span className="max-sm:hidden">Form saved</span>
             <span className="sm:hidden">Saved</span>
           </>
         )

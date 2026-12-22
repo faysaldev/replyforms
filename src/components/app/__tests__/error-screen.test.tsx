@@ -6,6 +6,16 @@ import WorkspaceError from "@/app/w/[workspace]/error"
 
 afterEach(cleanup)
 
+it("draws the screen again by itself, once, when the page was changed from outside", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const retry = vi.fn()
+  const error = () => new DOMException("not a child", "NotFoundError")
+  const { rerender } = render(<WorkspaceError error={error()} retry={retry} />)
+  expect(retry).toHaveBeenCalledTimes(1)
+  rerender(<WorkspaceError error={error()} retry={retry} />)
+  expect(retry).toHaveBeenCalledTimes(1)
+})
+
 it("explains a crash without showing its details, and can retry", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   const retry = vi.fn()

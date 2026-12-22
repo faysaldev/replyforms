@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { cache } from "react"
 import { pickLanguage } from "@/features/i18n/languages"
 import type { components } from "./schema"
+import { onBehalfOf } from "./visitor"
 
 export type PublicForm = components["schemas"]["PublicForm"]
 
@@ -15,7 +16,7 @@ const SERVER_API_URL = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_A
  * so a fresh publish shows up immediately (the API caches in Redis).
  */
 export const getPublicForm = cache(async (slug: string): Promise<PublicForm | null> => {
-  const res = await fetch(`${SERVER_API_URL}/public/forms/${encodeURIComponent(slug)}`, { cache: "no-store" })
+  const res = await fetch(`${SERVER_API_URL}/public/forms/${encodeURIComponent(slug)}`, { cache: "no-store", headers: onBehalfOf(await headers()) })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Failed to load form (${res.status})`)
   const body = (await res.json()) as { data: { form: PublicForm } }

@@ -23,6 +23,11 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || /^\d{8,20}$/.test(v), "Paste the pixel ID: numbers only"),
+  googleTagManagerId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((v) => v === "" || /^GTM-[A-Z0-9]{4,12}$/.test(v), "Paste the container ID, like GTM-AB12CD3"),
   askConsent: z.boolean(),
   retentionDays: z.string().refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 3650), "Enter 1 to 3,650 days"),
 })
@@ -37,12 +42,13 @@ export function DataTab({ onDirty }: TabProps) {
     values: {
       googleAnalyticsId: s.tracking.googleAnalyticsId ?? "",
       metaPixelId: s.tracking.metaPixelId ?? "",
+      googleTagManagerId: s.tracking.googleTagManagerId ?? "",
       askConsent: s.tracking.askConsent,
       retentionDays: s.retentionDays ? String(s.retentionDays) : "",
     },
   })
   useReportDirty("data", data.formState.isDirty, onDirty)
-  const [analytics, pixel, days] = useWatch({ control: data.control, name: ["googleAnalyticsId", "metaPixelId", "retentionDays"] })
+  const [analytics, pixel, manager, days] = useWatch({ control: data.control, name: ["googleAnalyticsId", "metaPixelId", "googleTagManagerId", "retentionDays"] })
 
   return (
     <form
@@ -51,7 +57,7 @@ export function DataTab({ onDirty }: TabProps) {
         update.mutate(
           {
             ...s,
-            tracking: { googleAnalyticsId: v.googleAnalyticsId || undefined, metaPixelId: v.metaPixelId || undefined, askConsent: v.askConsent },
+            tracking: { googleAnalyticsId: v.googleAnalyticsId || undefined, metaPixelId: v.metaPixelId || undefined, googleTagManagerId: v.googleTagManagerId || undefined, askConsent: v.askConsent },
             retentionDays: v.retentionDays ? Number(v.retentionDays) : undefined,
           },
           {
@@ -60,6 +66,7 @@ export function DataTab({ onDirty }: TabProps) {
               handleFormError(e, (name, err) => data.setError(String(name).replace("tracking.", "") as keyof typeof v, err), [
                 "tracking.googleAnalyticsId",
                 "tracking.metaPixelId",
+                "tracking.googleTagManagerId",
                 "retentionDays",
               ]),
           },
@@ -84,7 +91,15 @@ export function DataTab({ onDirty }: TabProps) {
             inputMode="numeric"
             description="Counts visits, and a “Lead” event for each response. Meta also sees the form's address, so don't use it with links that fill in answers."
           />
-          {(analytics || pixel) && (
+          <TextField
+            control={data.control}
+            name="googleTagManagerId"
+            label="Google Tag Manager"
+            placeholder="GTM-AB12CD3"
+            spellCheck={false}
+            description="Only runs where the form is shown on your own domain (workspace settings, Domains), because a container can hold any script. It gets a “form_submitted” event for each response."
+          />
+          {(analytics || pixel || manager) && (
             <SettingSwitch
               control={data.control}
               name="askConsent"

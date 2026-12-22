@@ -22,11 +22,12 @@ export function SettingSwitch<T extends FieldValues>({ control, name, label, des
     <Controller
       control={control}
       name={name}
-      render={({ field }) => (
-        <Field orientation="horizontal" className="items-start justify-between">
+      render={({ field, fieldState }) => (
+        <Field orientation="horizontal" data-invalid={fieldState.invalid || undefined} className="items-start justify-between">
           <div>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <FieldDescription>{description}</FieldDescription>
+            {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
           </div>
           <Switch id={id} checked={field.value} onCheckedChange={field.onChange} disabled={disabled} />
         </Field>

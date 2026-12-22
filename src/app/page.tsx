@@ -36,6 +36,10 @@ const faqs = [
     "Yes. In the logic editor you can show, hide or require a question, or skip ahead to another page based on a previous reply.",
   ],
   [
+    "Can I take payments in a form?",
+    "Yes. Connect your own Stripe account and set a fixed price or one worked out from the answers. The money goes straight to you. Stripe takes its usual fee, and ReplyForms adds none.",
+  ],
+  [
     "How do I get my responses out?",
     "Download a CSV from Responses, print an individual reply as a PDF, or connect a tool like Google Sheets, Notion or Slack to send each new submission there.",
   ],
@@ -46,7 +50,7 @@ const comparison = [
   ["Monthly replies", "No monthly cap", "1,000 included", "Unlimited*"],
   ["Team members", "Invite by role", "3 included", "Unlimited"],
   ["Remove branding", "Yes", "Yes", "Yes"],
-  ["Custom subdomain", "No", "Yes", "Yes"],
+  ["Custom subdomain", "Yes", "Yes", "Yes"],
 ]
 
 function Comparison() {

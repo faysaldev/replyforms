@@ -1,5 +1,5 @@
 import type { FormDefinition, FormField } from "@/features/forms/types"
-import { PREFILLABLE_TYPES } from "../fields/registry"
+import { PREFILLABLE_TYPES } from "@/features/public/prefill"
 import { orderedFields } from "./definition"
 
 export type EmbedKind = "inline" | "popup" | "panel" | "tab" | "page" | "iframe"
@@ -27,8 +27,9 @@ export function embedCode(kind: EmbedKind, o: { origin: string; slug: string; ti
   }
 }
 
-/** The name a question or hidden field has in the link, if it can be filled that way. */
-export const linkName = (f: FormField) => (f.type === "hidden" ? f.label : PREFILLABLE_TYPES.has(f.type) ? f.prefillKey : undefined) || undefined
+/** The name a question or hidden field has in the link, if it can be filled that way. Sensitive answers don't belong in a link, unless someone gave the question a name for it. */
+export const linkName = (f: FormField) =>
+  (f.type === "hidden" ? f.label : PREFILLABLE_TYPES.has(f.type) ? f.prefillKey || (f.sensitive ? undefined : f.id) : undefined) || undefined
 
 export const linkFields = (def: FormDefinition) => orderedFields(def).filter((f) => linkName(f))
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Building2Icon } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useForm } from "react-hook-form"
@@ -11,6 +12,7 @@ import { FieldGroup } from "@/components/ui/field"
 import { ApiError } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
 import { authSwitchHref, safeNext } from "@/lib/navigation"
+import { useCompanySignIn } from "@/features/sso/api"
 import { useLogin } from "../api"
 import { loginSchema, type LoginValues } from "../schemas"
 import { AuthHeading } from "./auth-heading"
@@ -21,6 +23,12 @@ const OAUTH_ERRORS: Record<string, string> = {
   google_state: "Your Google sign-in expired. Please try again.",
   google_failed: "We couldn't sign you in with Google. Please try again.",
   google_disabled: "Google sign-in is not available right now.",
+  saml_failed: "Company sign-in didn't work. Try again, or ask your administrator to check it.",
+  saml_state: "Your company sign-in expired. Please try again.",
+  saml_domain: "Your email address doesn't belong to this company's domain. Ask your administrator.",
+  saml_email: "Your company account didn't send an email address. Ask your administrator.",
+  saml_disabled: "Company sign-in is not turned on for this workspace.",
+  sso_required: "Your company requires its own sign-in. Enter your email address and use company sign-in.",
 }
 
 export function LoginForm() {
@@ -29,6 +37,22 @@ export function LoginForm() {
   const next = safeNext(params.get("next"))
   const oauthError = OAUTH_ERRORS[params.get("error") ?? ""]
   const login = useLogin()
+  const company = useCompanySignIn()
+
+  /** Goes to the company's own sign-in page, when this address has one. */
+  const companySignIn = async () => {
+    if (!(await form.trigger("email", { shouldFocus: true }))) return
+    company.mutate(
+      { email: form.getValues("email"), next },
+      {
+        onSuccess: (url) => {
+          if (url) window.location.assign(url)
+          else form.setError("email", { message: "There is no company sign-in for this address. Use your password." })
+        },
+        onError: (error) => handleFormError(error, form.setError, ["email"]),
+      },
+    )
+  }
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -41,6 +65,10 @@ export function LoginForm() {
       onError: (error) => {
         if (error instanceof ApiError && error.status === 401) {
           form.setError("password", { message: "Incorrect email or password" })
+          return
+        }
+        if (error instanceof ApiError && error.status === 403 && error.details.some((d) => d.path === "sso")) {
+          void companySignIn()
           return
         }
         handleFormError(error, form.setError, ["email", "password"])
@@ -74,6 +102,9 @@ export function LoginForm() {
           />
           <SubmitButton pending={login.isPending} className="w-full">
             Sign in
+          </SubmitButton>
+          <SubmitButton type="button" variant="outline" className="w-full" pending={company.isPending} onClick={() => void companySignIn()}>
+            {!company.isPending && <Building2Icon data-icon="inline-start" />} Use company sign-in
           </SubmitButton>
         </FieldGroup>
       </form>

@@ -28,6 +28,7 @@ const accessSchema = z
     verify: z.boolean(),
     emailFieldId: z.string(),
     allowResume: z.boolean(),
+    offline: z.boolean(),
   })
   .refine((v) => !v.verify || v.emailFieldId, { path: ["emailFieldId"], message: "Choose the Email question to confirm" })
 
@@ -121,6 +122,7 @@ export function AccessTab({ onDirty }: TabProps) {
       verify: s.verifyEmail.enabled,
       emailFieldId: s.verifyEmail.emailFieldId ?? def.pages.flatMap((p) => p.fieldIds).find((id) => def.fields[id]?.type === "email") ?? "",
       allowResume: s.allowResume,
+      offline: s.offline.enabled,
     },
   })
   const [passwordTyped, setPasswordTyped] = useState(false)
@@ -144,14 +146,15 @@ export function AccessTab({ onDirty }: TabProps) {
               },
               verifyEmail: { enabled: v.verify, emailFieldId: v.emailFieldId || undefined },
               allowResume: v.allowResume,
+              offline: { enabled: v.offline },
             },
             {
               onSuccess: () => (access.reset(v), toast.success("Access settings saved. They apply right away.")),
               onError: (e) =>
                 handleFormError(
                   e,
-                  (name, err) => access.setError(String(name) === "verifyEmail.emailFieldId" ? "emailFieldId" : (String(name).replace("access.", "") as keyof typeof v), err),
-                  ["access.closeAt", "access.responseLimit", "access.closedMessage", "verifyEmail.emailFieldId"],
+                  (name, err) => access.setError(String(name) === "verifyEmail.emailFieldId" ? "emailFieldId" : String(name) === "offline.enabled" ? "offline" : (String(name).replace("access.", "") as keyof typeof v), err),
+                  ["access.closeAt", "access.responseLimit", "access.closedMessage", "verifyEmail.emailFieldId", "offline.enabled"],
                 ),
             },
           ),
@@ -188,6 +191,13 @@ export function AccessTab({ onDirty }: TabProps) {
               name="allowResume"
               label="Save and continue later"
               description="Respondents can email themselves a private link that works on another device for 30 days."
+              disabled={readOnly}
+            />
+            <SettingSwitch
+              control={access.control}
+              name="offline"
+              label="Works without internet"
+              description="People can install the form as an app and fill it in offline. Answers wait on their device and are sent when it is back online. Each person has to open the form once with internet."
               disabled={readOnly}
             />
             {!readOnly && (

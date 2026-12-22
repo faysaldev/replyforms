@@ -8,8 +8,9 @@ import { queryKeys } from "@/lib/query-keys"
 type S = components["schemas"]
 export type Automation = S["Automation"]
 export type AutomationAction = S["AutomationAction"]
+export type AutomationTrigger = Automation["trigger"]
 export type AutomationRun = S["AutomationRun"]
-export type AutomationInput = Pick<Automation, "name" | "enabled" | "conditions" | "actions">
+export type AutomationInput = Pick<Automation, "name" | "trigger" | "enabled" | "conditions" | "actions">
 
 const byId = (automationId: string) => ({ params: { path: { automationId } } })
 

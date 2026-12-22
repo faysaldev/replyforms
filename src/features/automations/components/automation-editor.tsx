@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ConditionsEditor } from "@/features/builder/components/conditions-editor"
 import type { Form } from "@/features/forms/types"
 import { useIntegrations } from "@/features/integrations/api"
@@ -19,8 +20,8 @@ import { useResponseTags } from "@/features/responses/review"
 import { useWorkspace } from "@/features/workspaces/context"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import { workspacePath } from "@/lib/navigation"
-import { useSaveAutomation, type Automation, type AutomationAction, type AutomationInput } from "../api"
-import { ACTION_LABELS } from "../describe"
+import { useSaveAutomation, type Automation, type AutomationAction, type AutomationInput, type AutomationTrigger } from "../api"
+import { ACTION_LABELS, TRIGGERS } from "../describe"
 import { ActionFields, type ActionContext } from "./action-fields"
 
 const MAX_ACTIONS = 10
@@ -32,15 +33,19 @@ export const NEW_ACTION: { [T in AutomationAction["type"]]: Extract<AutomationAc
   tag: { type: "tag", tags: [] },
   stage: { type: "stage", stage: "in_progress" },
   assign: { type: "assign", userId: "" },
+  task: { type: "task", title: "", notes: "", taskType: "todo", userId: null, dueInDays: 1 },
+  lead: { type: "lead", tags: [] },
+  approval: { type: "approval" },
 }
 export type AutomationDraft = AutomationInput & { id?: string }
 export const emptyDraft = (name = "", types: AutomationAction["type"][] = []): AutomationDraft => ({
   name,
+  trigger: "response.created",
   enabled: true,
   conditions: { match: "all", items: [] },
   actions: types.map((t) => NEW_ACTION[t]),
 })
-export const draftOf = ({ id, name, enabled, conditions, actions }: Automation): AutomationDraft => ({ id, name, enabled, conditions, actions })
+export const draftOf = ({ id, name, trigger, enabled, conditions, actions }: Automation): AutomationDraft => ({ id, name, trigger, enabled, conditions, actions })
 
 function Editor({ form, initial, onDirty, onSaved }: { form: Form; initial: AutomationDraft; onDirty: (dirty: boolean) => void; onSaved: () => void }) {
   const { workspace } = useWorkspace()
@@ -118,9 +123,23 @@ function Editor({ form, initial, onDirty, onSaved }: { form: Form; initial: Auto
       </Field>
 
       <section aria-labelledby="automation-when" className="flex flex-col gap-2 rounded-xl border p-4">
-        <h3 id="automation-when" className="text-sm font-semibold">
-          When a response arrives
-        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 id="automation-when" className="text-sm font-semibold">
+            When
+          </h3>
+          <Select value={draft.trigger} onValueChange={(v) => set({ trigger: v as AutomationTrigger })}>
+            <SelectTrigger size="sm" aria-label="What starts it">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TRIGGERS.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <ConditionsEditor
           def={form.schema}
           item={{ match: draft.conditions.match, conditions: draft.conditions.items }}
@@ -208,7 +227,7 @@ export function AutomationDialog({ form, draft, onClose }: { form: Form; draft: 
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit automation" : "New automation"}</DialogTitle>
-            <DialogDescription>Runs once for every complete response to “{form.title}”. Spam is skipped.</DialogDescription>
+            <DialogDescription>Runs at most once for each complete response to “{form.title}”. Spam is skipped.</DialogDescription>
           </DialogHeader>
           {draft && <Editor form={form} initial={draft} onDirty={setDirty} onSaved={close} />}
         </DialogContent>

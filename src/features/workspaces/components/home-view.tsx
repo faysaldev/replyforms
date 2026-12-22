@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRightIcon, FileTextIcon, MailWarningIcon, UserPlusIcon, UserRoundCogIcon, type LucideIcon } from "lucide-react"
+import { ArrowRightIcon, FileTextIcon, MailWarningIcon, PlusIcon, UserPlusIcon, UserRoundCogIcon, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/app/page-header"
@@ -8,6 +8,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useResendVerification } from "@/features/auth/api"
+import { useForms } from "@/features/forms/api"
 import { errorMessage } from "@/lib/api/errors"
 import { workspacePath } from "@/lib/navigation"
 import { useWorkspace } from "../context"
@@ -40,11 +41,34 @@ function StartCard({ icon: Icon, title, description, href }: { icon: LucideIcon;
 export function HomeView() {
   const { user, workspace, can } = useWorkspace()
   const resend = useResendVerification()
+  const forms = useForms(workspace.id, { status: "active", q: "" }).data?.pages[0]?.forms
+  const todo = {
+    form: forms?.length === 0,
+    team: workspace.memberCount === 1,
+    profile: !user.name,
+  }
   const firstName = user.name?.split(" ")[0]
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader title={`${greeting()}${firstName ? `, ${firstName}` : ""}`} description={`Here's what's happening in ${workspace.name}.`} />
+      <PageHeader
+        title={`${greeting()}${firstName ? `, ${firstName}` : ""}`}
+        description={`Here's what's happening in ${workspace.name}.`}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href={workspacePath(workspace.slug, "/forms")}>All forms</Link>
+            </Button>
+            {can("EDITOR") && (
+              <Button asChild>
+                <Link href={workspacePath(workspace.slug, "/forms?new=1")}>
+                  <PlusIcon data-icon="inline-start" /> New form
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {!user.emailVerified && (
         <Alert>
@@ -70,7 +94,9 @@ export function HomeView() {
       )}
 
       <section aria-labelledby="overview" className="grid gap-4 sm:grid-cols-3">
-        <h2 id="overview" className="sr-only">Overview</h2>
+        <h2 id="overview" className="sr-only">
+          Overview
+        </h2>
         {[
           { label: "Members", value: workspace.memberCount },
           { label: "Plan", value: workspace.plan.charAt(0) + workspace.plan.slice(1).toLowerCase() },
@@ -85,24 +111,35 @@ export function HomeView() {
         ))}
       </section>
 
-      <section aria-labelledby="get-started" className="space-y-3">
-        <h2 id="get-started" className="text-sm font-medium text-muted-foreground">Get started</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <StartCard
-            icon={FileTextIcon}
-            title="Create your first form"
-            description="Drag and drop fields, then share a link."
-            href={workspacePath(workspace.slug, can("EDITOR") ? "/forms?new=1" : "/forms")}
-          />
-          <StartCard
-            icon={UserPlusIcon}
-            title="Invite your team"
-            description={can("ADMIN") ? "Add editors, reviewers and admins." : "Ask an admin to invite teammates."}
-            href={workspacePath(workspace.slug, "/settings?tab=members")}
-          />
-          <StartCard icon={UserRoundCogIcon} title="Complete your profile" description="Your name and password." href={workspacePath(workspace.slug, "/account")} />
-        </div>
-      </section>
+      {/* Only what is still to do. */}
+      {(todo.form || todo.team || todo.profile) && (
+        <section aria-labelledby="get-started" className="space-y-3">
+          <h2 id="get-started" className="text-sm font-medium text-muted-foreground">
+            Get started
+          </h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {todo.form && (
+              <StartCard
+                icon={FileTextIcon}
+                title="Create your first form"
+                description="Drag and drop fields, then share a link."
+                href={workspacePath(workspace.slug, can("EDITOR") ? "/forms?new=1" : "/forms")}
+              />
+            )}
+            {todo.team && (
+              <StartCard
+                icon={UserPlusIcon}
+                title="Invite your team"
+                description={can("ADMIN") ? "Add editors, reviewers and admins." : "Ask an admin to invite teammates."}
+                href={workspacePath(workspace.slug, "/settings?tab=members")}
+              />
+            )}
+            {todo.profile && (
+              <StartCard icon={UserRoundCogIcon} title="Complete your profile" description="Your name and password." href={workspacePath(workspace.slug, "/account")} />
+            )}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

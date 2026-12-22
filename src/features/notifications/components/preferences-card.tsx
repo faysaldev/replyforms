@@ -12,6 +12,9 @@ const OPTIONS: { key: keyof NotificationPreferences; label: string; description:
   { key: "responses", label: "New responses", description: "In the bell. Several responses to one form are grouped." },
   { key: "assigned", label: "Responses assigned to me", description: "In the bell, when a teammate or an automation gives you a response." },
   { key: "notes", label: "Notes", description: "In the bell, when someone writes a note on a response you're assigned to or wrote on." },
+  { key: "tasks", label: "Tasks", description: "In the bell, when someone gives you a task and when its reminder is due." },
+  { key: "taskEmails", label: "Task emails", description: "The same by email." },
+  { key: "approvals", label: "Approvals", description: "In the bell, when a response needs your yes or no, and how it ended. The email with the answers always comes." },
   { key: "automations", label: "Automations and integrations", description: "In the bell, when one fails or an automation is set to notify you." },
   { key: "dailySummary", label: "Daily email summary", description: "One email each morning with yesterday's responses. None on quiet days." },
 ]

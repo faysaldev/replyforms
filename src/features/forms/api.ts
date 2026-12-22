@@ -15,7 +15,7 @@ function syncForm(qc: QueryClient, form: Form) {
   void qc.invalidateQueries({ queryKey: queryKeys.forms(form.workspaceId) })
 }
 
-export function useForms(workspaceId: string, filters: { status: ListStatus; q: string }) {
+export function useForms(workspaceId: string, filters: { status: ListStatus; q: string; folder?: string }) {
   return useInfiniteQuery({
     queryKey: queryKeys.formList(workspaceId, filters),
     queryFn: ({ pageParam }) =>
@@ -23,7 +23,7 @@ export function useForms(workspaceId: string, filters: { status: ListStatus; q: 
         api.GET("/workspaces/{workspaceId}/forms", {
           params: {
             path: { workspaceId },
-            query: { status: filters.status, q: filters.q || undefined, cursor: pageParam ?? undefined, limit: 20 },
+            query: { status: filters.status, q: filters.q || undefined, folderId: filters.folder, cursor: pageParam ?? undefined, limit: 20 },
           },
         }),
       ),

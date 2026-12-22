@@ -19,7 +19,22 @@ import { useWorkspace } from "../../context"
 
 const count = (n: number, noun: string) => `${n.toLocaleString("en")} ${noun}${n === 1 ? "" : "s"}`
 
-function EraseDialog({ email, total, open, onOpenChange, onErased }: { email: string; total: number; open: boolean; onOpenChange: (open: boolean) => void; onErased: () => void }) {
+/** "2 responses and a contact": what we hold about one person. */
+const holdings = (responses: number, contact: boolean) => [responses > 0 && count(responses, "response"), contact && "a contact"].filter(Boolean).join(" and ")
+
+function EraseDialog({
+  email,
+  matches: found,
+  open,
+  onOpenChange,
+  onErased,
+}: {
+  email: string
+  matches: PersonMatches
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onErased: () => void
+}) {
   const { workspace } = useWorkspace()
   const erase = useErasePerson(workspace.id)
   const id = useId()
@@ -35,9 +50,10 @@ function EraseDialog({ email, total, open, onOpenChange, onErased }: { email: st
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {count(total, "response")} for good?</AlertDialogTitle>
+          <AlertDialogTitle>Delete {holdings(found.total, found.contact)} for good?</AlertDialogTitle>
           <AlertDialogDescription>
-            Every response with this address is deleted, with its files and notes. This can&apos;t be undone. Copies already sent to other services stay there.
+            Every response with this address is deleted, with its files, notes and tasks, and so is their contact. This can&apos;t be undone. Copies already sent to other services
+            stay there.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <form
@@ -47,7 +63,7 @@ function EraseDialog({ email, total, open, onOpenChange, onErased }: { email: st
             if (matches) {
               erase.mutate(email, {
                 onSuccess: (r) => {
-                  toast.success(`${count(r.erased, "response")} deleted`)
+                  toast.success(`Deleted ${holdings(r.erased, r.contact) || "nothing: it was already gone"}`)
                   onErased()
                 },
                 onError: (err) => toast.error(errorMessage(err)),
@@ -94,7 +110,9 @@ export function PrivacySettings() {
     <Card>
       <CardHeader>
         <CardTitle>One person&apos;s data</CardTitle>
-        <CardDescription>When someone asks what you have about them, or asks you to delete it. Looks for their address in the email answers of every form.</CardDescription>
+        <CardDescription>
+          When someone asks what you have about them, or asks you to delete it. Looks for their address in your contacts and in the email answers of every form.
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form
@@ -110,16 +128,23 @@ export function PrivacySettings() {
           </SubmitButton>
         </form>
         {found &&
-          (found.matches.total === 0 ? (
+          (found.matches.total === 0 && !found.matches.contact ? (
             <p role="status" className="text-sm text-muted-foreground">
-              No responses with {found.email}.
+              Nothing with {found.email}.
             </p>
           ) : (
             <div className="flex flex-col gap-3">
               <p role="status" className="text-sm font-medium">
-                {count(found.matches.total, "response")} with {found.email}
+                Found {holdings(found.matches.total, found.matches.contact)} with {found.email}
               </p>
               <ul className="divide-y rounded-lg border text-sm">
+                {found.matches.contact && (
+                  <li className="px-3 py-2">
+                    <Link className="underline-offset-4 hover:underline" href={workspacePath(workspace.slug, `/leads?q=${encodeURIComponent(found.email)}`)}>
+                      Contact in Leads
+                    </Link>
+                  </li>
+                )}
                 {found.matches.forms.map((f) => (
                   <li key={f.formId} className="flex items-center justify-between gap-3 px-3 py-2">
                     <Link
@@ -145,7 +170,7 @@ export function PrivacySettings() {
               </div>
               <EraseDialog
                 email={found.email}
-                total={found.matches.total}
+                matches={found.matches}
                 open={erasing}
                 onOpenChange={setErasing}
                 onErased={() => {

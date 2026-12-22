@@ -25,14 +25,29 @@ export function usePeople(): Person[] {
 
 const NOBODY = "none"
 
-export function AssigneeSelect({ value, onChange, disabled, id }: { value: Person | null; onChange: (person: Person | null) => void; disabled?: boolean; id?: string }) {
+/** `value` undefined = nothing chosen yet; `placeholder` then says what choosing does. */
+export function AssigneeSelect({
+  value,
+  onChange,
+  disabled,
+  id,
+  label = "Assigned to",
+  placeholder,
+}: {
+  value: Person | null | undefined
+  onChange: (person: Person | null) => void
+  disabled?: boolean
+  id?: string
+  label?: string
+  placeholder?: string
+}) {
   const people = usePeople()
   // Someone who has left the workspace still shows until it is given to someone else.
   const options = value && !people.some((p) => p.id === value.id) ? [value, ...people] : people
   return (
-    <Select value={value?.id ?? NOBODY} onValueChange={(v) => onChange(options.find((p) => p.id === v) ?? null)} disabled={disabled}>
-      <SelectTrigger id={id} size="sm" className="w-full" aria-label="Assigned to">
-        <SelectValue />
+    <Select value={value === undefined ? "" : (value?.id ?? NOBODY)} onValueChange={(v) => onChange(options.find((p) => p.id === v) ?? null)} disabled={disabled}>
+      <SelectTrigger id={id} size="sm" className="w-full" aria-label={label}>
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={NOBODY}>Nobody</SelectItem>

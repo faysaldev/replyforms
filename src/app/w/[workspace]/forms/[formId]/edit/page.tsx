@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Form builder" }
 // Full-bleed: the builder manages its own panels and scrolling.
 export default function FormBuilderPage() {
   return (
-    <WorkspacePage bleed>
+    <WorkspacePage form bleed>
       <BuilderView />
     </WorkspacePage>
   )

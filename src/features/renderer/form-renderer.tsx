@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
+import { CircleAlertIcon } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Controller, useForm, useWatch, type FieldValues, type Resolver } from "react-hook-form"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -19,18 +19,12 @@ import { cn } from "@/lib/utils"
 import { answersSchema, collectsAnswer, emptyAnswer, type Answers } from "./answer-schema"
 import { answerLookup, pipeField } from "./lookup"
 import { usePageTimer } from "./page-timer"
-import { progressPercent } from "./progress"
-import { QuizSummary, type QuizReceipt } from "./quiz-summary"
+import { answeredShare, progressPercent } from "./progress"
 import { questionSteps, stepIndex, stepKey, type Place } from "./steps"
+import { ThankYouScreen, type ThankYou } from "./thank-you-screen"
 import type { FileItem } from "./upload-context"
 
-export interface ThankYou {
-  title?: string | null
-  message?: string | null
-  /** Where the respondent is being sent. */
-  redirectUrl?: string | null
-  quiz?: QuizReceipt | null
-}
+export type { ThankYou }
 
 /** Thrown by onSubmit when the respondent backed out: nothing went wrong, so nothing is shown. */
 export class SubmitCancelled extends Error {}
@@ -232,7 +226,9 @@ export function FormRenderer({
     return page === "end" ? "end" : { page }
   })()
   const isLast = following === "end"
-  const progress = progressPercent(pageIndex + at / Math.max(1, steps.length), definition.pages.length, focused)
+  // One question at a time, every question is a step. A whole page moves on as its questions are answered.
+  const within = focused ? at / Math.max(1, steps.length) : answeredShare(step.filter(collectsAnswer), logic.required, (id) => !isEmptyAnswer((values as Answers)[id]))
+  const progress = progressPercent(pageIndex + within, definition.pages.length, focused)
   const showProgress = definition.pages.length > 1 || (focused && (steps.length > 1 || history.length > 1))
   const isStart = history.length === 1
 
@@ -323,11 +319,7 @@ export function FormRenderer({
 
   if (done) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center" role="status">
-        <CircleCheckIcon className="size-10 text-emerald-600 motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in-0 motion-safe:zoom-in-50" />
-        <h2 className="rf-title text-xl font-semibold break-words">{done.title || m.thanks}</h2>
-        {done.message && <p className="max-w-md break-words whitespace-pre-line text-muted-foreground"><bdi>{done.message}</bdi></p>}
-        {done.quiz && <QuizSummary quiz={done.quiz} />}
+      <ThankYouScreen {...done}>
         {preview && done.redirectUrl && <p className="max-w-md text-sm break-all text-muted-foreground">Respondents then go to {done.redirectUrl}</p>}
         {preview && <p className="text-sm text-muted-foreground">This was a preview, so nothing was saved.</p>}
         {preview && (
@@ -335,7 +327,7 @@ export function FormRenderer({
             Start again
           </Button>
         )}
-      </div>
+      </ThankYouScreen>
     )
   }
 

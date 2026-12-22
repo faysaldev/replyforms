@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FormPageHeader } from "@/features/forms/components/form-page-header"
 import { formatDuration } from "@/features/responses/format"
 import { errorMessage } from "@/lib/api/errors"
-import { useFunnel, useOverview, useQuestions, type Range } from "../api"
+import { timeZone, useFunnel, useOverview, useQuestions, type Overview, type Range } from "../api"
 import { AudienceCards } from "./audience-cards"
 import { QuestionCard } from "./question-card"
 
@@ -29,6 +29,15 @@ const dailyConfig = {
 
 const percent = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`)
 const shortDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })
+
+/** A point for a day with nothing on the days around it: a line alone would hardly show it, least of all at the edge. */
+function loneDay(key: "views" | "completions", daily: Overview["daily"]) {
+  return function Dot({ cx, cy, index = 0 }: { cx?: number; cy?: number; index?: number }) {
+    const at = (i: number) => daily[i]?.[key] ?? 0
+    if (cx === undefined || cy === undefined || at(index) === 0 || at(index - 1) > 0 || at(index + 1) > 0) return <g key={index} />
+    return <circle key={index} cx={cx} cy={cy} r={4} fill={`var(--color-${key})`} />
+  }
+}
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -100,7 +109,7 @@ export function InsightsView() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Views and responses</CardTitle>
-            <CardDescription>Per day (UTC)</CardDescription>
+            <CardDescription>Per day, {timeZone.replaceAll("_", " ")} time</CardDescription>
           </CardHeader>
           <CardContent>
             {overview.data ? (
@@ -111,8 +120,8 @@ export function InsightsView() {
                   <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
                   <ChartTooltip content={<ChartTooltipContent labelFormatter={(d) => shortDay(String(d))} />} />
                   <ChartLegend content={<ChartLegendContent />} />
-                  <Area dataKey="views" type="monotone" stroke="var(--color-views)" fill="var(--color-views)" fillOpacity={0.15} strokeWidth={2} />
-                  <Area dataKey="completions" type="monotone" stroke="var(--color-completions)" fill="var(--color-completions)" fillOpacity={0.25} strokeWidth={2} />
+                  <Area dataKey="views" type="monotone" stroke="var(--color-views)" fill="var(--color-views)" fillOpacity={0.15} strokeWidth={2} dot={loneDay("views", overview.data.daily)} />
+                  <Area dataKey="completions" type="monotone" stroke="var(--color-completions)" fill="var(--color-completions)" fillOpacity={0.25} strokeWidth={2} dot={loneDay("completions", overview.data.daily)} />
                 </AreaChart>
               </ChartContainer>
             ) : (
@@ -124,7 +133,7 @@ export function InsightsView() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Drop-off</CardTitle>
-            <CardDescription>How far people got after starting. Questions skipped by logic count as passed.</CardDescription>
+            <CardDescription>How far people got after starting. Submitting counts as reaching every question, also those left empty or skipped by logic.</CardDescription>
           </CardHeader>
           <CardContent>
             {!funnel.data ? (
@@ -137,6 +146,10 @@ export function InsightsView() {
                   const share = step.reached / funnel.data.started
                   const prev = i === 0 ? funnel.data.started : funnel.data.steps[i - 1]!.reached
                   const lost = prev - step.reached
+                  const total = questions.data?.responses ?? 0
+                  // Sampled summaries only know the most recent responses.
+                  const answered = questions.data?.sampled ? undefined : questions.data?.questions.find((q) => q.fieldId === step.fieldId)?.answered
+                  const empty = answered === undefined ? 0 : total - answered
                   return (
                     <li key={step.fieldId} className="flex flex-col gap-1">
                       <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -151,6 +164,11 @@ export function InsightsView() {
                       <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
                         <div className="h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${share * 100}%` }} />
                       </div>
+                      {empty > 0 && (
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          Left empty in {empty.toLocaleString()} of {total.toLocaleString()} responses
+                        </p>
+                      )}
                     </li>
                   )
                 })}

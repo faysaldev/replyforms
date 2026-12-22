@@ -18,3 +18,7 @@ export interface FileItem {
   uploadId?: string
   error?: string
 }
+
+/** Starts the id of a file that waits on this device, for forms that work without internet. */
+export const LOCAL_FILE = "local:"
+export const isLocalFile = (value: unknown): value is string => typeof value === "string" && value.startsWith(LOCAL_FILE)

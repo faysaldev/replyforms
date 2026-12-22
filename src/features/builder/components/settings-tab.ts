@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 
-export type TabId = "details" | "responses" | "emails" | "access" | "sharing" | "data"
+export type TabId = "details" | "responses" | "emails" | "access" | "sharing" | "data" | "approval" | "payment"
 export interface TabProps {
   onDirty: (tab: TabId, dirty: boolean) => void
 }

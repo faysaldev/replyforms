@@ -35,7 +35,9 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] gap-0 p-0">
         <div className="flex items-center justify-between border-b px-4 py-2.5">
-          <h2 className="text-sm font-semibold">Notifications</h2>
+          <h2 className="text-sm font-semibold">
+            Notifications {unread > 0 && <span className="font-normal text-muted-foreground">· {unread.toLocaleString("en")} unread</span>}
+          </h2>
           <Button variant="ghost" size="sm" disabled={unread === 0} onClick={() => markRead.mutate(undefined)}>
             Mark all as read
           </Button>

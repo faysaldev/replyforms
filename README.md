@@ -144,6 +144,18 @@ layout, so the sidebar stays usable when a page crashes.
   agrees, unless the owner turned the question off.
 - **`/developers`** is written from the server's public `openapi.json` on each visit.
 
+## Business tools (roadmap phase 4)
+
+- **Pages**: `/w/<ws>/leads` (list and pipeline), `/tasks`, `/approvals`; `/approve/<id>` for approvers without an account.
+- **Permissions**: `features/forms/components/form-role.tsx` gives the role for the open form. It can differ from the
+  workspace role, so form screens must ask it and not `useWorkspace()`.
+- **Custom domains**: `src/proxy.ts` looks up host + path at the API and rewrites to `/f/<slug>`. No other page of the app is
+  served there. Any `*.localhost` name works for trying it out: add the domain in Settings → Domains first.
+- **Tag Manager** loads only on a customer's own domain, never on the app's domain, because it can run any script.
+- **Offline forms**: `public/form-sw.js` keeps one form page on the device; responses and files wait in IndexedDB
+  (`features/public/offline.ts`) and are sent when the connection is back. Service workers need HTTPS or localhost.
+- **Payments**: `features/public/components/payment-screens.tsx` is what people see on the way back from Stripe.
+
 ## ReplyForms homepage and assets
 
 Visitors see the landing page at `/`. Signed-in visits continue through `/dashboard` to the last workspace. The interactive demo keeps sample replies only in component state. ScrollTrigger effects respect reduced motion.

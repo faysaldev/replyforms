@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { isReady, useDomains } from "@/features/domains/api"
 import type { FormDefinition } from "@/features/forms/types"
 import { LANGUAGE_NAMES } from "@/features/i18n/languages"
 import { useBuilderContext } from "../context"
@@ -104,7 +105,7 @@ function PrefilledLink({ link, def }: { link: string; def: FormDefinition }) {
   const offered = [def.languages.default, ...def.languages.others]
   const set = (id: string, value: string) => setValues((v) => ({ ...v, [id]: value }))
   if (fields.length === 0 && offered.length === 1) {
-    return <p className="text-sm text-muted-foreground">To fill in answers from the link, give a question a “Link name” in its settings or add a hidden field.</p>
+    return <p className="text-sm text-muted-foreground">This form has no questions that can be filled in from the link yet. Text, number, date, choice and rating questions can.</p>
   }
   return (
     <div className="flex flex-col gap-4">
@@ -166,7 +167,11 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const { form } = useBuilderContext()
   const def = useBuilder((s) => s.def)
   const origin = typeof window === "undefined" ? "" : window.location.origin
-  const link = `${origin}/f/${form.slug}`
+  const standard = `${origin}/f/${form.slug}`
+  const own = useDomains("FORMS").data?.flatMap((d) => (isReady(d) ? d.pages.filter((p) => p.form.id === form.id).map((p) => p.url) : [])) ?? []
+  const [chosen, setChosen] = useState<string | null>(null)
+  // Their own domain first: whoever set one up wants to share that.
+  const link = chosen && [standard, ...own].includes(chosen) ? chosen : (own[0] ?? standard)
   const live = form.status === "PUBLISHED"
 
   return (
@@ -183,6 +188,23 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
               {form.status === "DRAFT" ? "Publish the form first: until then the link shows “not found”." : "This form is closed: the link shows a “not accepting responses” page."}
             </AlertDescription>
           </Alert>
+        )}
+        {own.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="share-address">Address for the link and the QR code</Label>
+            <Select value={link} onValueChange={setChosen}>
+              <SelectTrigger id="share-address" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...own, standard].map((url) => (
+                  <SelectItem key={url} value={url}>
+                    {url.replace(/^https?:\/\//, "")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
         <Tabs defaultValue="link">
           <TabsList>

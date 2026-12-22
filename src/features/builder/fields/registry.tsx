@@ -91,11 +91,6 @@ export const FIELD_GROUPS: FieldGroup[] = ["Basic fields", "Choices", "Rating & 
 export const QUICK_ADD: FieldType[] = ["text_block", "single_choice", "rating", "phone", "short_text", "file_upload"]
 
 export const CHOICE_TYPES = new Set<FieldType>(["single_choice", "multi_choice", "dropdown", "multi_select", "picture_choice", "ranking", "matrix", "product_list"])
-/** Questions that can be filled from the link (server: PREFILLABLE_TYPES). */
-export const PREFILLABLE_TYPES = new Set<FieldType>([
-  "short_text", "long_text", "email", "phone", "number", "currency", "url", "single_choice", "multi_choice", "dropdown",
-  "multi_select", "picture_choice", "rating", "scale", "nps", "date", "time",
-])
 /** Questions a quiz can mark by itself (server: GRADABLE_TYPES). */
 export const GRADABLE_TYPES = new Set<FieldType>(["single_choice", "dropdown", "multi_choice", "multi_select", "picture_choice", "short_text", "number"])
 export const TEXT_TYPES = new Set<FieldType>(["short_text", "long_text", "email", "phone", "url"])

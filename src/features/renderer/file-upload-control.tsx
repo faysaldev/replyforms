@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress"
 import type { FormField } from "@/features/forms/types"
 import { fill, useI18n } from "@/features/i18n/context"
 import { cn } from "@/lib/utils"
-import type { FileItem, UploadFn } from "./upload-context"
+import { isLocalFile, type FileItem, type UploadFn } from "./upload-context"
 
 const MB = 1024 * 1024
 const formatSize = (bytes: number) => (bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / MB).toFixed(1)} MB`)
@@ -173,7 +173,7 @@ export function FileUploadControl({
                   <Progress value={Math.round(f.progress * 100)} className="mt-1 h-1" aria-label={f.name} />
                 ) : (
                   <p className={cn("text-xs", f.status === "error" ? "text-destructive" : "text-muted-foreground")}>
-                    {f.status === "error" ? f.error : `${formatSize(f.size)} · ${m.uploaded}`}
+                    {f.status === "error" ? f.error : `${formatSize(f.size)} · ${isLocalFile(f.uploadId) ? m.savedHere : m.uploaded}`}
                   </p>
                 )}
               </div>

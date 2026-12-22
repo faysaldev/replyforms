@@ -141,6 +141,8 @@ function Body({ q }: { q: QuestionSummary }) {
           </p>
         </div>
       )
+    case "signature":
+      return <Stat label="Signed" value={q.answered.toLocaleString()} />
     case "files":
       return <Stat label="Files uploaded" value={q.files.toLocaleString()} />
     case "text":

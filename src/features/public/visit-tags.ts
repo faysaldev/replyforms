@@ -8,6 +8,8 @@ interface Tags {
   gtag?: (...args: unknown[]) => void
   fbq?: MetaQueue
   _fbq?: MetaQueue
+  /** Set when a Tag Manager container was loaded. */
+  ffTagManager?: boolean
 }
 type MetaQueue = ((...args: unknown[]) => void) & { queue: unknown[]; loaded: boolean; version: string; push: MetaQueue; callMethod?: (...args: unknown[]) => void }
 
@@ -52,16 +54,29 @@ function loadMetaPixel(id: string) {
   addScript("https://connect.facebook.net/en_US/fbevents.js")
 }
 
-/** Loads the form owner's own tags. Only by id: forms can't run anyone's scripts. */
-export function loadTags({ googleAnalyticsId, metaPixelId }: Tracking) {
+function loadTagManager(id: string) {
+  const w = tags()
+  if (w.ffTagManager) return
+  w.ffTagManager = true
+  ;(w.dataLayer ??= []).push({ "gtm.start": Date.now(), event: "gtm.js" })
+  addScript(`https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`)
+}
+
+/**
+ * Loads the form owner's own tags. Only by id: forms can't run anyone's scripts. A Tag Manager
+ * container can hold any script, so it stays off the domain the app and other people's forms use.
+ */
+export function loadTags({ googleAnalyticsId, metaPixelId, googleTagManagerId }: Tracking, ownDomain = false) {
+  if (googleTagManagerId && ownDomain) loadTagManager(googleTagManagerId)
   if (googleAnalyticsId) loadGoogleAnalytics(googleAnalyticsId)
   if (metaPixelId) loadMetaPixel(metaPixelId)
 }
 
 /** Counts a response as a conversion. False when no tags are loaded. */
 export function trackResponse(formTitle: string): boolean {
-  const { gtag, fbq } = tags()
+  const { gtag, fbq, ffTagManager, dataLayer } = tags()
   gtag?.("event", "generate_lead", { form_name: formTitle })
   fbq?.("track", "Lead", { content_name: formTitle })
-  return Boolean(gtag ?? fbq)
+  if (ffTagManager) dataLayer?.push({ event: "form_submitted", form_name: formTitle })
+  return Boolean(gtag ?? fbq ?? ffTagManager)
 }

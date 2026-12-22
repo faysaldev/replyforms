@@ -1,6 +1,6 @@
 "use client"
 
-import { BellIcon, MailIcon, PlusIcon, SendIcon, UserCheckIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
+import { BellIcon, ListTodoIcon, MailIcon, PlusIcon, SendIcon, UserCheckIcon, WorkflowIcon, type LucideIcon } from "lucide-react"
 import { useParams, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ const IDEAS: { icon: LucideIcon; name: string; text: string; actions: Automation
   { icon: UserCheckIcon, name: "Sort and assign", text: "Tag a response and give it to someone", actions: ["tag", "assign"] },
   { icon: SendIcon, name: "Tell the team", text: "Post it in Slack, Discord or another tool", actions: ["send"] },
   { icon: MailIcon, name: "Send an email", text: "To a colleague, or back to the respondent", actions: ["email"] },
+  { icon: ListTodoIcon, name: "Follow up", text: "Add a task for every person who needs an answer", actions: ["task"] },
   { icon: BellIcon, name: "Raise a flag", text: "Notify people about answers that matter", actions: ["notify"] },
 ]
 
@@ -49,7 +50,7 @@ export function AutomationsView() {
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <FormPageHeader formId={formId} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">When a response arrives, sort it, assign it and tell people automatically.</p>
+        <p className="text-sm text-muted-foreground">When a response arrives, is approved or gets paid, the next steps happen by themselves.</p>
         {editor && Boolean(list.data?.length) && (
           <Button onClick={() => setEditing(emptyDraft())}>
             <PlusIcon data-icon="inline-start" /> New automation

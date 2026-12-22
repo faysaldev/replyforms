@@ -4,7 +4,8 @@ import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { emptyDefinition } from "@/features/builder/lib/definition"
-import type { Form } from "@/features/forms/types"
+import { DEFAULT_SETTINGS, type Form } from "@/features/forms/types"
+import { WorkspaceContext, type WorkspaceContextValue } from "@/features/workspaces/context"
 import { FormDetailsDialog } from "../components/form-details-dialog"
 import { BuilderContext } from "../context"
 import { BuilderStoreContext, createBuilderStore } from "../store"
@@ -23,7 +24,7 @@ const form = {
   title: "My form",
   type: "Other",
   description: "",
-  settings: { notifyOnSubmit: true, savePartials: false, autoresponder: { enabled: false, subject: "Thanks", message: "Hi", includeAnswers: false }, access: { onePerPerson: false }, verifyEmail: { enabled: false }, allowResume: false, tracking: { askConsent: true }, share: { imageFileId: null, noIndex: false } },
+  settings: { ...DEFAULT_SETTINGS, notifyOnSubmit: true },
   hasPassword: false,
   schema: emptyDefinition("p1"),
 } as unknown as Form
@@ -34,11 +35,13 @@ function open() {
   const ctx = { form, readOnly: false, readOnlyReason: null, flush: async () => {}, insertField: () => {}, insertPage: () => {}, dropIndicator: null, insertingDrag: false }
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <BuilderStoreContext.Provider value={store}>
-        <BuilderContext.Provider value={ctx}>
-          <FormDetailsDialog open onOpenChange={onOpenChange} />
-        </BuilderContext.Provider>
-      </BuilderStoreContext.Provider>
+      <WorkspaceContext value={{ workspace: { id: "w1", slug: "w" }, workspaces: [], can: () => true } as unknown as WorkspaceContextValue}>
+        <BuilderStoreContext.Provider value={store}>
+          <BuilderContext.Provider value={ctx}>
+            <FormDetailsDialog open onOpenChange={onOpenChange} />
+          </BuilderContext.Provider>
+        </BuilderStoreContext.Provider>
+      </WorkspaceContext>
     </QueryClientProvider>,
   )
   return onOpenChange
@@ -51,7 +54,7 @@ describe("form settings", () => {
     open()
     await user.type(title(), " edited")
     await user.click(screen.getByRole("tab", { name: "After submit" }))
-    expect(screen.getByRole("tab", { name: /Details.*unsaved changes/ })).toBeTruthy()
+    expect(screen.getByRole("tab", { name: /Details.*not saved yet/ })).toBeTruthy()
     await user.click(screen.getByRole("tab", { name: /Details/ }))
     expect(title().value).toBe("My form edited")
   })

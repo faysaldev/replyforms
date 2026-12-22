@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { FormField, Language } from "@/features/forms/types"
+import { Button } from "@/components/ui/button"
 import { useI18n } from "@/features/i18n/context"
 import { localizeDefinition, translator } from "@/features/i18n/localize"
 import { isEmptyAnswer } from "@/features/logic/engine"
@@ -14,12 +15,15 @@ import { ApiError } from "@/lib/api/errors"
 import type { PublicForm } from "@/lib/api/server"
 import { valuesFromLink } from "../prefill"
 import { currentResumeToken, forgetResumeToken, takeResumeToken } from "../resume"
+import { draftKeyOf, forgetDrafts } from "../drafts"
+import { goTo } from "../leave"
+import { createLocalUploader, deliver, forgetFiles, isTemporary, keepForLater, type SubmitBody } from "../offline"
 import { attemptIdFor, createProgressTracker, deviceId, endAttempt, sendEvent } from "../tracking"
 import { createUploader } from "../upload"
 import { trackResponse } from "../visit-tags"
 import { EmailCodePanel, SaveForLater } from "./email-panels"
+import { OpeningPayment, PaymentNote } from "./payment-screens"
 import { Turnstile } from "./turnstile"
-import { VisitTracking } from "./visit-tracking"
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
@@ -32,22 +36,38 @@ interface PublicFormViewProps {
   /** The server refused the response for good; another screen takes over. */
   onStopped: (reason: "closed" | "already" | "locked") => void
   onSubmitted?: () => void
+  /** It is on this device, waiting for internet. */
+  onKept: () => void
+  /** Another response, from the start. */
+  onAgain: () => void
 }
 
 const answeredOnly = (answers: Record<string, unknown>) => Object.fromEntries(Object.entries(answers).filter(([, v]) => !isEmptyAnswer(v)))
+
+let openedBefore = false
+/**
+ * When the respondent first saw the form. That is when the page opened, not when this script was
+ * ready: on a slow phone people start typing before that, and would look too fast to be human.
+ */
+function openedAt() {
+  if (openedBefore) return Date.now()
+  openedBefore = true
+  return Math.round(performance.timeOrigin)
+}
 
 /** Answers that only exist for this visit: files and signatures are never stored unfinished, and a time isn't kept free. */
 const NOT_KEPT = new Set<FormField["type"]>(["file_upload", "signature", "appointment"])
 
 /** The live form: renderer + uploads + bot protection + saving + submit. Used by /f and /embed. */
-export function PublicFormView({ form, accessToken, language, onLanguage, onStopped, onSubmitted }: PublicFormViewProps) {
+export function PublicFormView({ form, accessToken, language, onLanguage, onStopped, onSubmitted, onKept, onAgain }: PublicFormViewProps) {
   const { m } = useI18n()
   const params = useSearchParams()
   const { hidden, visible: prefilled } = useMemo(() => valuesFromLink(form.schema, params), [form.schema, params])
   const localized = useMemo(() => localizeDefinition(form.schema, language), [form.schema, language])
   const t = translator(form.schema, language)
   const path = { params: { path: { slug: form.slug } } }
-  const uploader = useMemo(() => createUploader(form.slug, accessToken), [form.slug, accessToken])
+  const { offline, payment } = form.settings
+  const uploader = useMemo(() => (offline ? createLocalUploader : createUploader)(form.slug, accessToken), [offline, form.slug, accessToken])
   const slots = useMemo<SlotSource>(
     () => ({
       scope: form.slug,
@@ -65,7 +85,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   )
   const [onAnswer, setOnAnswer] = useState<((fieldId: string) => void) | undefined>(undefined)
   useEffect(() => {
-    startedAt.current = Date.now()
+    startedAt.current = openedAt()
     visitorId.current = attemptIdFor(form.slug)
     sendEvent(form.slug, visitorId.current, { type: "view" })
     const track = createProgressTracker(form.slug, visitorId.current, order)
@@ -74,7 +94,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
 
   const onPage = useCallback((pageId: string, ms: number) => sendEvent(form.slug, visitorId.current, { type: "page", pageId, ms }), [form.slug])
 
-  const draftKey = `ff:draft:${form.slug}:v${form.version}`
+  const draftKey = draftKeyOf(form.slug, form.version)
   const storable = useCallback(
     (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([id]) => !NOT_KEPT.has(form.schema.fields[id]?.type ?? "hidden"))),
     [form.schema],
@@ -90,22 +110,28 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
     }
   }, [])
 
+  const saveDraft = useCallback(
+    (values: Record<string, unknown>) => {
+      clearTimeout(timers.current.draft)
+      const kept = storable(values)
+      const answered = Object.values(kept).some((v) => !isEmptyAnswer(v))
+      try {
+        if (answered) localStorage.setItem(draftKey, JSON.stringify(kept))
+        else localStorage.removeItem(draftKey) // an untouched form has nothing to restore
+        setDraftSaved(answered)
+      } catch {
+        /* storage full or blocked: drafts are a convenience */
+      }
+    },
+    [draftKey, storable],
+  )
+
   /** Drafts stay in this browser; partial responses (if the owner enabled them) go to the server. */
   const onValuesChange = useCallback(
     (values: Record<string, unknown>) => {
       latest.current = values
       clearTimeout(timers.current.draft)
-      timers.current.draft = setTimeout(() => {
-        const kept = storable(values)
-        const answered = Object.values(kept).some((v) => !isEmptyAnswer(v))
-        try {
-          if (answered) localStorage.setItem(draftKey, JSON.stringify(kept))
-          else localStorage.removeItem(draftKey) // an untouched form has nothing to restore
-          setDraftSaved(answered)
-        } catch {
-          /* storage full or blocked: drafts are a convenience */
-        }
-      }, 800)
+      timers.current.draft = setTimeout(() => saveDraft(values), 800)
       if (!form.settings.savePartials || !visitorId.current) return
       clearTimeout(timers.current.partial)
       timers.current.partial = setTimeout(() => {
@@ -119,7 +145,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
           .catch(() => undefined)
       }, 4000)
     },
-    [draftKey, form.schema, form.settings.savePartials, form.slug, hidden, storable, accessToken],
+    [saveDraft, form.schema, form.settings.savePartials, form.slug, hidden, storable, accessToken],
   )
   const loadLocalDraft = () => {
     try {
@@ -129,6 +155,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       return null
     }
   }
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(null)
   const [linkExpired, setLinkExpired] = useState(false)
   /** A "continue later" link brings its own answers; otherwise this browser's draft. */
   const loadDraft = async () => {
@@ -149,15 +176,12 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const clearDraft = useCallback(() => {
     clearTimeout(timers.current.draft)
     setDraftSaved(false)
-    try {
-      // Every version's draft: one left by an older version can't be restored, so it must not stay on the device.
-      for (const key of Object.keys(localStorage)) if (key.startsWith(`ff:draft:${form.slug}:`)) localStorage.removeItem(key)
-    } catch {
-      /* ignore */
-    }
+    forgetDrafts(form.slug)
   }, [form.slug])
 
-  const challenge = form.requiresChallenge && TURNSTILE_SITE_KEY
+  /** The bot check needs internet, so a form that works without can't have one. */
+  const challenged = form.requiresChallenge && !offline
+  const challenge = challenged && TURNSTILE_SITE_KEY
 
   const saveForLater = async (email: string) => {
     await unwrap(
@@ -187,28 +211,41 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   }
 
   const send = async (answers: Record<string, unknown>) => {
-    if (form.requiresChallenge && !token) throw new Error("Please complete the verification first.")
+    if (challenged && !token) throw new Error("Please complete the verification first.")
     const emailField = form.settings.verifyEmailFieldId
     const email = emailField ? String(answers[emailField] ?? "").trim() : ""
     const emailToken = email ? await proveEmail(email) : undefined
-    return unwrap(
-      api.POST("/public/forms/{slug}/submit", {
-        ...path,
-        body: {
-          answers: toApiAnswers(form.schema, answers, hidden),
-          startedAt: startedAt.current || undefined,
-          website: honeypot.current?.value || undefined,
-          turnstileToken: token ?? undefined,
-          referrer: document.referrer || undefined,
-          visitorId: visitorId.current || undefined,
-          deviceId: deviceId(),
-          resumeToken: currentResumeToken(form.slug),
-          accessToken,
-          emailToken,
-          language,
-        },
-      }),
-    )
+    const body: SubmitBody = {
+      answers: toApiAnswers(form.schema, answers, hidden),
+      startedAt: startedAt.current || undefined,
+      website: honeypot.current?.value || undefined,
+      turnstileToken: token ?? undefined,
+      referrer: document.referrer || undefined,
+      visitorId: visitorId.current || undefined,
+      deviceId: deviceId(),
+      resumeToken: currentResumeToken(form.slug),
+      accessToken,
+      emailToken,
+      language,
+      returnUrl: payment ? window.location.origin + window.location.pathname : undefined,
+    }
+    if (!offline) return unwrap(api.POST("/public/forms/{slug}/submit", { ...path, body }))
+    // The same id now and on every later try, in case only the server's reply got lost.
+    const item = { id: crypto.randomUUID(), slug: form.slug, body }
+    item.body.offline = { id: item.id, version: form.version, filledAt: Date.now() }
+    try {
+      const receipt = await deliver(item)
+      void forgetFiles(body)
+      return receipt
+    } catch (error) {
+      if (!isTemporary(error)) throw error
+      try {
+        await keepForLater(item)
+      } catch {
+        throw error // no room on this device: say what went wrong and keep the answers on screen
+      }
+      return null
+    }
   }
 
   const submit = async (answers: Record<string, unknown>): Promise<ThankYou> => {
@@ -226,22 +263,35 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       throw error
     })
     clearTimeout(timers.current.partial)
+    if (receipt?.paymentUrl) {
+      // The draft stays until it is paid: someone may come back to change an answer.
+      saveDraft(latest.current)
+      setPaymentUrl(receipt.paymentUrl)
+      goTo(receipt.paymentUrl)
+      throw new SubmitCancelled()
+    }
     clearDraft()
     endAttempt(form.slug)
     forgetResumeToken(form.slug)
+    const action = offline && !form.settings.onePerPerson && (
+      <Button variant="outline" onClick={onAgain}>
+        {m.another}
+      </Button>
+    )
+    if (!receipt) {
+      onKept()
+      return { title: m.savedOffline, message: m.savedOfflineText, action }
+    }
     onSubmitted?.()
     const counted = trackResponse(form.title)
     if (receipt.redirectUrl) {
       if (counted) await new Promise((done) => setTimeout(done, 400)) // leaving at once would cut the visit counters off
-      // In an embed, take the whole page to the destination, not just the iframe.
-      try {
-        window.top!.location.href = receipt.redirectUrl
-      } catch {
-        window.location.href = receipt.redirectUrl
-      }
+      goTo(receipt.redirectUrl)
     }
-    return { title: receipt.thankYouTitle, message: receipt.thankYouMessage, quiz: receipt.quiz }
+    return { title: receipt.thankYouTitle, message: receipt.thankYouMessage, quiz: receipt.quiz, action }
   }
+
+  if (paymentUrl) return <OpeningPayment url={paymentUrl} />
 
   return (
     <SlotsContext value={slots}>
@@ -256,7 +306,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
           description={form.description ? t("form.description", form.description) : null}
           definition={localized}
           layout={form.theme.layout}
-          submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : null}
+          submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : payment ? m.continueToPay : null}
           onAnswer={onAnswer}
           onPage={onPage}
           extraAnswers={hidden}
@@ -278,9 +328,10 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
                 </label>
               </div>
               {challenge && <Turnstile siteKey={TURNSTILE_SITE_KEY!} onToken={setToken} />}
-              {form.requiresChallenge && !TURNSTILE_SITE_KEY && (
+              {challenged && !TURNSTILE_SITE_KEY && (
                 <p className="text-sm text-destructive">Verification is not configured for this site (NEXT_PUBLIC_TURNSTILE_SITE_KEY).</p>
               )}
+              {payment && !codeStep && <PaymentNote payment={payment} />}
               {codeStep && (
                 <EmailCodePanel
                   email={codeStep.email}
@@ -295,7 +346,6 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
             </>
           }
         />
-        <VisitTracking slug={form.slug} tracking={form.settings.tracking} />
       </UploadContext.Provider>
     </SlotsContext>
   )

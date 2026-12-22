@@ -13,11 +13,19 @@ export interface ErrorScreenProps {
   className?: string
 }
 
+/** When a screen last recovered by itself, so a crash that keeps coming back is shown. */
+let recoveredAt = 0
+const PAUSE = 10_000
+
 /** What people see instead of a blank page when a screen crashes. Used by every error.tsx. */
 export function ErrorScreen({ error, retry, title = "This page ran into a problem", description = "Your saved work is safe. Try again, or reload the page if it keeps happening.", className }: ErrorScreenProps) {
   useEffect(() => {
     console.error(error)
-  }, [error])
+    // The page was changed from outside (see lib/dom-guard): drawing it again is all it takes.
+    if (!(error instanceof DOMException) || error.name !== "NotFoundError" || Date.now() - recoveredAt < PAUSE) return
+    recoveredAt = Date.now()
+    retry()
+  }, [error, retry])
   const digest = error instanceof Error && "digest" in error ? String(error.digest) : null
 
   return (

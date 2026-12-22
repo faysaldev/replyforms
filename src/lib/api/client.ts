@@ -48,7 +48,7 @@ export async function unwrap<T>(call: Promise<{ data?: Envelope<T>; error?: unkn
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "Can't reach the server. Check your connection and try again.")
   }
-  if (result.error !== undefined || !result.data) throw ApiError.from(result.error, result.response.status)
+  if (result.error !== undefined || !result.data) throw ApiError.from(result.error, result.response.status, Number(result.response.headers.get("Retry-After")) || undefined)
   return result.data.data
 }
 

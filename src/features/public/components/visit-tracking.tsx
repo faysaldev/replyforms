@@ -15,19 +15,19 @@ function savedChoice(slug: string): "yes" | "no" | null {
   }
 }
 
-/** Google Analytics and Meta Pixel of the form's owner. When consent is asked, nothing loads before a yes. */
-export function VisitTracking({ slug, tracking }: { slug: string; tracking: Tracking }) {
+/** Google Analytics, Meta Pixel and (on their own domain) Tag Manager of the form's owner. When consent is asked, nothing loads before a yes. */
+export function VisitTracking({ slug, tracking, ownDomain }: { slug: string; tracking: Tracking; ownDomain: boolean }) {
   const { m } = useI18n()
   const [asking, setAsking] = useState(false)
-  const used = Boolean(tracking.googleAnalyticsId || tracking.metaPixelId)
+  const used = Boolean(tracking.googleAnalyticsId || tracking.metaPixelId || (ownDomain && tracking.googleTagManagerId))
 
   useEffect(() => {
     if (!used) return
     const choice = tracking.askConsent ? savedChoice(slug) : "yes"
-    if (choice === "yes") loadTags(tracking)
+    if (choice === "yes") loadTags(tracking, ownDomain)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved choice only exists in the browser
     else if (choice === null) setAsking(true)
-  }, [used, slug, tracking])
+  }, [used, slug, tracking, ownDomain])
 
   if (!asking) return null
   const answer = (choice: "yes" | "no") => {
@@ -36,7 +36,7 @@ export function VisitTracking({ slug, tracking }: { slug: string; tracking: Trac
     } catch {
       /* storage blocked: we ask again next time */
     }
-    if (choice === "yes") loadTags(tracking)
+    if (choice === "yes") loadTags(tracking, ownDomain)
     setAsking(false)
   }
   return (

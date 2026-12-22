@@ -12,6 +12,8 @@ import { orderedFields } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
 import type { Integration } from "@/features/integrations/api"
 import { integrationName, takesMessage } from "@/features/integrations/catalog"
+import { LeadStageSelect } from "@/features/leads/components/lead-stage"
+import { TASK_TYPES } from "@/features/tasks/types"
 import { PersonLabel } from "@/features/responses/components/assignee"
 import { StageSelect } from "@/features/responses/components/stage"
 import type { Person } from "@/features/responses/review"
@@ -37,6 +39,24 @@ function Row({ label, error, hint, children }: { label: string; error?: string; 
       {hint && <FieldDescription>{hint}</FieldDescription>}
       {error && <FieldError>{error}</FieldError>}
     </Field>
+  )
+}
+
+function PersonSelect({ id, people, value, none, onChange }: { id: string; people: Person[]; value: string | null; none: string; onChange: (userId: string | null) => void }) {
+  return (
+    <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
+      <SelectTrigger id={id} size="sm" className="w-full">
+        <SelectValue placeholder="Left the workspace" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>{none}</SelectItem>
+        {people.map((p) => (
+          <SelectItem key={p.id} value={p.id}>
+            <PersonLabel person={p} />
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -187,6 +207,77 @@ export function ActionFields({
             </Select>
           )}
         </Row>
+      )
+    case "task":
+      return (
+        <>
+          <Row label="What has to be done?" error={errorAt("title")} hint={<>{"{{form}}"} becomes the form&apos;s name.</>}>
+            {(id) => <Input id={id} className="h-8" maxLength={200} placeholder="e.g. Call back about {{form}}" value={a.title} aria-invalid={errorAt("title") ? true : undefined} onChange={(e) => onChange({ ...a, title: e.target.value })} />}
+          </Row>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Row label="Type">
+              {(id) => (
+                <Select value={a.taskType} onValueChange={(v) => onChange({ ...a, taskType: v as typeof a.taskType })}>
+                  <SelectTrigger id={id} size="sm" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TASK_TYPES.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Row>
+            <Row label="For" error={errorAt("userId")}>
+              {(id) => <PersonSelect id={id} people={people} value={a.userId} none="Nobody yet" onChange={(userId) => onChange({ ...a, userId })} />}
+            </Row>
+            <Row label="Due" error={errorAt("dueInDays")}>
+              {(id) => (
+                <Select value={String(a.dueInDays)} onValueChange={(v) => onChange({ ...a, dueInDays: v === "null" ? null : Number(v) })}>
+                  <SelectTrigger id={id} size="sm" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="null">No date</SelectItem>
+                    {[...new Set([0, 1, 2, 3, 7, 14, 30, ...(a.dueInDays === null ? [] : [a.dueInDays])])]
+                      .sort((x, y) => x - y)
+                      .map((d) => (
+                        <SelectItem key={d} value={String(d)}>
+                          {d === 0 ? "The same day" : d === 1 ? "After 1 day" : `After ${d} days`}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Row>
+          </div>
+        </>
+      )
+    case "lead":
+      return (
+        <>
+          <p className="text-sm text-muted-foreground">The contact the response belongs to. It is added by itself when an email question has “Save to contact as: Email”.</p>
+          {errorAt("type") && <FieldError>{errorAt("type")}</FieldError>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Row label="Stage" error={errorAt("stage")}>{(id) => <LeadStageSelect id={id} keep="Leave as it is" value={a.stage} onChange={(stage) => onChange({ ...a, stage })} />}</Row>
+            <Row label="Owner" error={errorAt("userId")}>
+              {(id) => <PersonSelect id={id} people={people} value={a.userId ?? null} none="Leave as it is" onChange={(userId) => onChange({ ...a, userId: userId ?? undefined })} />}
+            </Row>
+          </div>
+          <Row label="Tags" error={errorAt("tags")}>
+            {(id) => <TagInput id={id} label="Tags" value={a.tags} onChange={(next) => onChange({ ...a, tags: next })} />}
+          </Row>
+        </>
+      )
+    case "approval":
+      return (
+        <>
+          <p className="text-sm text-muted-foreground">Starts the steps in the form&apos;s settings, under Approval. Turn off “Start with every new response” there, so only this automation starts them.</p>
+          {errorAt("type") && <FieldError>{errorAt("type")}</FieldError>}
+        </>
       )
     case "notify":
       return (

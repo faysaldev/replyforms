@@ -18,7 +18,7 @@ export function NotificationsView() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="Notifications"
-        description="From all your workspaces. Kept for 90 days."
+        description={`${unread ? `${unread.toLocaleString("en")} unread. ` : ""}From all your workspaces, kept for 90 days. Similar news is grouped into one, and opening it marks it as read.`}
         actions={
           <>
             <Button variant="outline" disabled={unread === 0} onClick={() => markRead.mutate(undefined)}>

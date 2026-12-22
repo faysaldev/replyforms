@@ -44,4 +44,6 @@ export const DEFAULT_SETTINGS: FormSettings = {
   allowResume: false,
   tracking: { askConsent: true },
   share: { imageFileId: null, noIndex: false },
+  offline: { enabled: false },
+  payment: { enabled: false, source: "fixed", currency: "USD", description: "" },
 }

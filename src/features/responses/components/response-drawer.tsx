@@ -10,12 +10,16 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { ResponseApprovals } from "@/features/approvals/components/response-approvals"
+import { ResponseContact } from "@/features/leads/components/response-contact"
+import { TasksPanel } from "@/features/tasks/components/tasks-panel"
 import { usePdfTemplate } from "@/features/pdf/api"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { downloadPdf, useSubmission } from "../api"
 import { AnswerValue, formatDuration } from "../format"
 import { useResponseActions } from "../undo"
+import { PaymentSummary } from "./payment-summary"
 import { ResponseNotes } from "./response-notes"
 import { ReviewPanel } from "./review-panel"
 
@@ -78,6 +82,7 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {s && <ReviewPanel key={s.id} formId={formId} submission={s} />}
+          {s && s.status !== "SPAM" && <ResponseContact submission={s} />}
           <div className="px-5 py-4">
             {detail.isPending ? (
               <div className="space-y-5">
@@ -92,6 +97,7 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
               <p className="text-sm text-destructive">{errorMessage(detail.error)}</p>
             ) : (
               <div className="flex flex-col gap-6">
+                {s?.payment && <PaymentSummary payment={s.payment} />}
                 <dl className="flex flex-col gap-5">
                   {columns.map((c) => (
                     <div key={c.fieldId} className="flex flex-col gap-1">
@@ -117,9 +123,13 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
                 {s && (
                   <>
                     <Separator />
+                    {s.status === "COMPLETE" && <ResponseApprovals formId={formId} submissionId={s.id} />}
+                    <TasksPanel submissionId={s.id} />
+                    <Separator />
                     <ResponseNotes formId={formId} submissionId={s.id} />
                     <Separator />
                     <div className="space-y-1 text-xs text-muted-foreground">
+                      {s.meta.offlineAt && <p>Filled in without internet on {fullDate.format(new Date(s.meta.offlineAt))}, sent later</p>}
                       {s.meta.referrer && <p className="break-all">Referrer: {s.meta.referrer}</p>}
                       {s.meta.userAgent && <p className="break-all">Device: {s.meta.userAgent}</p>}
                       <p className="font-mono">ID: {s.id}</p>
