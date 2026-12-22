@@ -1,7 +1,7 @@
 import type { LogicCondition, LogicOp, LogicRule } from "@/features/forms/types"
 
 /**
- * Conditional logic, client copy. Keep in sync with formforge-server
+ * Conditional logic, client copy. Keep in sync with replyforms-server
  * src/modules/forms/forms.logic.ts (same semantics, same tests): the server is the
  * authority on submit, this copy drives what respondents see while filling in.
  */

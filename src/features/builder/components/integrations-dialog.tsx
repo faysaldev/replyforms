@@ -37,7 +37,7 @@ function SecretReveal({ secret, onDone }: { secret: string; onDone: () => void }
         <code className="block rounded bg-muted px-2 py-1 font-mono text-xs break-all">{secret}</code>
         <p className="text-xs">
           Verify each request: compute HMAC-SHA256 of <code>{"`${t}.${rawBody}`"}</code> with this secret and compare it to <code>v1</code> in the{" "}
-          <code>X-FormForge-Signature</code> header (<code>t=…,v1=…</code>). Reject timestamps older than 5 minutes.
+          <code>X-ReplyForms-Signature</code> header (<code>t=…,v1=…</code>). Reject timestamps older than 5 minutes.
         </p>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(secret).then(() => setCopied(true))}>
@@ -204,7 +204,7 @@ export function IntegrationsDialog({ open, onOpenChange }: { open: boolean; onOp
                   type="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://example.com/webhooks/formforge"
+                  placeholder="https://example.com/webhooks/replyforms"
                   aria-label="Webhook URL"
                   aria-invalid={urlError ? true : undefined}
                   className="font-mono text-xs"
@@ -215,14 +215,14 @@ export function IntegrationsDialog({ open, onOpenChange }: { open: boolean; onOp
                 </Button>
               </form>
               {urlError && <p className="text-sm text-destructive">{urlError}</p>}
-              <p className="text-xs text-muted-foreground">Each new response is POSTed as JSON and signed so you can verify it came from FormForge.</p>
+              <p className="text-xs text-muted-foreground">Each new response is POSTed as JSON and signed so you can verify it came from ReplyForms.</p>
             </Card>
 
             <Card className="gap-3 p-4">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <SheetIcon className="size-4" /> Google Sheets
               </p>
-              <p className="text-xs text-muted-foreground">Creates a spreadsheet in your Google Drive and adds a row for every response. FormForge can only access files it creates.</p>
+              <p className="text-xs text-muted-foreground">Creates a spreadsheet in your Google Drive and adds a row for every response. ReplyForms can only access files it creates.</p>
               {providers.data?.google ? (
                 <Button
                   variant="outline"

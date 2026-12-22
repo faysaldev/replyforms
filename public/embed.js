@@ -1,14 +1,14 @@
 /*!
- * FormForge embed loader.
- *   Inline: <div data-formforge="SLUG"></div><script async src="https://APP/embed.js"></script>
- *   Popup:  <button data-formforge-popup="SLUG">Open form</button>
+ * ReplyForms embed loader.
+ *   Inline: <div data-replyforms="SLUG"></div><script async src="https://APP/embed.js"></script>
+ *   Popup:  <button data-replyforms-popup="SLUG">Open form</button>
  * Query parameters of the host page (e.g. ?utm_source=x) are passed on, so hidden fields work.
  */
 (function () {
   "use strict";
   var script = document.currentScript;
-  if (!script || window.__formforgeEmbed) return;
-  window.__formforgeEmbed = true;
+  if (!script || window.__replyformsEmbed) return;
+  window.__replyformsEmbed = true;
   var origin = new URL(script.src).origin;
   var frames = [];
 
@@ -28,9 +28,9 @@
   }
 
   function mountInline(el) {
-    if (el.getAttribute("data-formforge-mounted")) return;
-    el.setAttribute("data-formforge-mounted", "1");
-    el.appendChild(createFrame(el.getAttribute("data-formforge"), el.getAttribute("data-title")));
+    if (el.getAttribute("data-replyforms-mounted")) return;
+    el.setAttribute("data-replyforms-mounted", "1");
+    el.appendChild(createFrame(el.getAttribute("data-replyforms") || el.getAttribute("data-formforge"), el.getAttribute("data-title")));
   }
 
   function openPopup(slug, title) {
@@ -72,27 +72,29 @@
     var data = event.data;
     for (var i = 0; i < frames.length; i++) {
       if (frames[i].contentWindow !== event.source) continue;
-      if (data.type === "formforge:resize" && typeof data.height === "number") {
+      if ((data.type === "replyforms:resize" || data.type === "formforge:resize") && typeof data.height === "number") {
         frames[i].style.height = Math.max(120, Math.min(data.height, 20000)) + "px";
-      } else if (data.type === "formforge:submitted") {
+      } else if (data.type === "replyforms:submitted" || data.type === "formforge:submitted") {
         frames[i].dispatchEvent(new CustomEvent("formforge:submitted", { bubbles: true, detail: { slug: data.slug } }));
+        frames[i].dispatchEvent(new CustomEvent("replyforms:submitted", { bubbles: true, detail: { slug: data.slug } }));
       }
     }
   });
 
   function scan() {
-    document.querySelectorAll("[data-formforge]").forEach(mountInline);
-    document.querySelectorAll("[data-formforge-popup]").forEach(function (el) {
-      if (el.getAttribute("data-formforge-bound")) return;
-      el.setAttribute("data-formforge-bound", "1");
+    document.querySelectorAll("[data-replyforms], [data-formforge]").forEach(mountInline);
+    document.querySelectorAll("[data-replyforms-popup], [data-formforge-popup]").forEach(function (el) {
+      if (el.getAttribute("data-replyforms-bound")) return;
+      el.setAttribute("data-replyforms-bound", "1");
       el.addEventListener("click", function (e) {
         e.preventDefault();
-        openPopup(el.getAttribute("data-formforge-popup"), el.getAttribute("data-title"));
+        openPopup(el.getAttribute("data-replyforms-popup") || el.getAttribute("data-formforge-popup"), el.getAttribute("data-title"));
       });
     });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scan);
   else scan();
-  window.FormForge = { scan: scan, open: openPopup };
+  // Already-published snippets keep their original API.
+  window.FormForge = window.ReplyForms = { scan: scan, open: openPopup };
 })();

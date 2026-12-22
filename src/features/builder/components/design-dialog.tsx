@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ImageIcon, Trash2Icon } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import { FormCredit } from "@/components/app/logo"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -185,7 +186,7 @@ export function DesignDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
             <div className="flex items-start justify-between gap-3">
               <div>
-                <Label htmlFor="hide-branding">Hide “Made with FormForge”</Label>
+                <Label htmlFor="hide-branding">Hide “Made with ReplyForms”</Label>
                 <p className="text-xs text-muted-foreground">Remove the badge under your form.</p>
               </div>
               <Switch id="hide-branding" checked={draft.hideBranding} onCheckedChange={(hideBranding) => set({ hideBranding })} />
@@ -193,7 +194,7 @@ export function DesignDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           </fieldset>
 
           <div className="min-h-0 overflow-y-auto" aria-label="Live preview">
-            <ThemedFormFrame theme={draft} logoUrl={logoUrl} footer={draft.hideBranding ? null : <p className="mt-6 text-xs opacity-70">Made with FormForge</p>} className="min-h-full">
+            <ThemedFormFrame theme={draft} logoUrl={logoUrl} footer={draft.hideBranding ? null : <div className="mt-6"><FormCredit /></div>} className="min-h-full">
               <FormRenderer title={form.title} description={form.description} definition={def} submitLabel={form.settings.submitLabel} preview />
             </ThemedFormFrame>
           </div>

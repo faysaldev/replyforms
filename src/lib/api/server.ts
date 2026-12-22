@@ -5,7 +5,7 @@ import type { components } from "./schema"
 export type PublicForm = components["schemas"]["PublicForm"]
 
 /** Server-side base URL (inside Docker the API is reachable at a different host than from browsers). */
-const SERVER_API_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100/api/v1"
+const SERVER_API_URL = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4100/api/v1"
 
 /**
  * The live form for /f/[slug] and /embed/[slug]. `cache()` dedupes the call between

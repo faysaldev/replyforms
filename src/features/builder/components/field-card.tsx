@@ -113,7 +113,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
             {!isLayout && field.description && <p className="mt-0.5 text-sm whitespace-pre-line text-muted-foreground">{field.description}</p>}
           </div>
           {conditional && (
-            <span className="inline-flex shrink-0 items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 group-hover/card:hidden group-focus-within/card:hidden dark:bg-violet-950 dark:text-violet-300">
+            <span className="inline-flex shrink-0 items-center rounded-md bg-brand/10 px-1.5 py-0.5 text-[11px] text-primary group-hover/card:hidden group-focus-within/card:hidden">
               Conditional
             </span>
           )}

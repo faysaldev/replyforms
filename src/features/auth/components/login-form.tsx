@@ -50,7 +50,7 @@ export function LoginForm() {
 
   return (
     <>
-      <AuthHeading title="Welcome back" description="Sign in to your FormForge account." />
+      <AuthHeading title="Welcome back" description="Sign in to your ReplyForms account." />
       {oauthError && (
         <Alert variant="destructive" className="mb-4">
           <AlertDescription>{oauthError}</AlertDescription>
@@ -78,7 +78,7 @@ export function LoginForm() {
         </FieldGroup>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        New to FormForge?{" "}
+        New to ReplyForms?{" "}
         <Link href={authSwitchHref("/register", next, params.get("email"))} className="font-medium text-foreground underline-offset-4 hover:underline">
           Create an account
         </Link>

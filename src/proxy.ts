@@ -1,3 +1,4 @@
+import { safeNext } from "@/lib/navigation"
 import { NextResponse, type NextRequest } from "next/server"
 
 /**
@@ -12,15 +13,17 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   const signedIn = request.cookies.has(SESSION_COOKIE)
 
-  if (!signedIn && (pathname === "/" || pathname.startsWith("/w/") || pathname.startsWith("/print/"))) {
+  if (signedIn && pathname === "/") return NextResponse.redirect(new URL("/dashboard", request.url))
+
+  if (!signedIn && (pathname === "/dashboard" || pathname.startsWith("/w/") || pathname.startsWith("/print/"))) {
     const url = new URL("/login", request.url)
-    if (pathname !== "/") url.searchParams.set("next", pathname + search)
+    url.searchParams.set("next", pathname + search)
     return NextResponse.redirect(url)
   }
 
   if (signedIn && GUEST_ONLY.includes(pathname)) {
     const next = request.nextUrl.searchParams.get("next")
-    const target = next?.startsWith("/") && !next.startsWith("//") ? next : "/"
+    const target = safeNext(next)
     return NextResponse.redirect(new URL(target, request.url))
   }
 
@@ -28,5 +31,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/w/:path*", "/print/:path*", "/login", "/register"],
+  matcher: ["/", "/dashboard", "/w/:path*", "/print/:path*", "/login", "/register"],
 }

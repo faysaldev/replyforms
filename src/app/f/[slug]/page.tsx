@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { LogoMark } from "@/components/app/logo"
+import { socialImage } from "@/lib/brand"
+import { FormCredit } from "@/components/app/logo"
 import { FormSkeleton } from "@/features/public/components/form-skeleton"
 import { LiveForm } from "@/features/public/components/live-form"
 import { ThemedFormFrame } from "@/features/themes/themed-form-frame"
@@ -15,15 +16,15 @@ export async function generateMetadata({ params }: PageProps<"/f/[slug]">): Prom
   return {
     title: { absolute: form.title },
     description,
-    openGraph: { title: form.title, description, type: "website" },
-    robots: form.open ? undefined : { index: false },
+    openGraph: { title: form.title, description, type: "website", siteName: "ReplyForms", images: [socialImage] },
+    robots: { index: form.open },
   }
 }
 
 function MadeWith() {
   return (
-    <Link href="/" className="mt-6 inline-flex items-center gap-1.5 text-xs opacity-70 hover:opacity-100">
-      <LogoMark className="size-4 rounded text-[9px]" /> Made with FormForge
+    <Link href="/" className="mt-6 inline-flex items-center gap-1.5 text-xs hover:underline">
+      <FormCredit />
     </Link>
   )
 }

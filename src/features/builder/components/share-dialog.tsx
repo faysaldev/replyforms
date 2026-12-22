@@ -42,8 +42,8 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const hidden = Object.values(form.schema.fields).filter((f) => f.type === "hidden" && f.label)
   const exampleLink = hidden.length ? `${link}?${hidden.map((f) => `${f.label}=…`).join("&")}` : null
 
-  const inline = `<div data-formforge="${form.slug}" data-title="${form.title.replace(/"/g, "&quot;")}"></div>\n<script async src="${origin}/embed.js"></script>`
-  const popup = `<button data-formforge-popup="${form.slug}">Open form</button>\n<script async src="${origin}/embed.js"></script>`
+  const inline = `<div data-replyforms="${form.slug}" data-title="${form.title.replace(/"/g, "&quot;")}"></div>\n<script async src="${origin}/embed.js"></script>`
+  const popup = `<button data-replyforms-popup="${form.slug}">Open form</button>\n<script async src="${origin}/embed.js"></script>`
   const iframe = `<iframe src="${origin}/embed/${form.slug}" title="${form.title.replace(/"/g, "&quot;")}" style="width:100%;min-height:600px;border:0" loading="lazy"></iframe>`
 
   return (

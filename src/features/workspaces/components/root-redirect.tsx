@@ -10,7 +10,7 @@ import { useMe } from "@/features/users/api"
 import { lastWorkspace, workspacePath } from "@/lib/navigation"
 import { CreateWorkspaceForm } from "./create-workspace-dialog"
 
-/** `/` → the last used workspace, else the first one, else "create your first workspace". */
+/** `/dashboard` → the last used workspace, else the first one, else "create your first workspace". */
 export function RootRedirect() {
   const router = useRouter()
   const me = useMe()

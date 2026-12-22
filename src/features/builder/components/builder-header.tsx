@@ -210,7 +210,7 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
         </Meta>
         <Meta label="Updated at">{formatDate(form.updatedAt)}</Meta>
         <Meta label="Type">
-          <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+          <Badge variant="secondary" className="bg-brand/10 text-primary">
             {form.type ?? "Form"}
           </Badge>
         </Meta>

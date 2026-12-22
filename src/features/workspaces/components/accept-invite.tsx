@@ -47,7 +47,7 @@ export function AcceptInvite() {
         </CardHeader>
         <CardFooter>
           <Button asChild className="w-full">
-            <Link href="/">Go to FormForge</Link>
+            <Link href="/">Go to ReplyForms</Link>
           </Button>
         </CardFooter>
       </Shell>

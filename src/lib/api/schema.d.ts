@@ -945,7 +945,7 @@ export interface paths {
         put?: never;
         /**
          * Add a webhook; returns its signing secret once (EDITOR+)
-         * @description Each new response is POSTed as JSON with `X-FormForge-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`.
+         * @description Each new response is POSTed as JSON with `X-ReplyForms-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`.
          */
         post: operations["postFormsFormIdIntegrationsWebhooks"];
         delete?: never;
@@ -1274,9 +1274,9 @@ export interface components {
             };
         };
         FormTheme: {
-            /** @default #171717 */
+            /** @default #FF5B25 */
             primaryColor: string;
-            /** @default #f5f5f5 */
+            /** @default #FFF8F4 */
             backgroundColor: string;
             /** @default #ffffff */
             cardColor: string;

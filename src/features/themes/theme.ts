@@ -8,7 +8,7 @@ export interface ThemeTokens {
   radius: "none" | "small" | "medium" | "large"
 }
 
-export const DEFAULT_THEME: ThemeTokens = { primaryColor: "#171717", backgroundColor: "#f5f5f5", cardColor: "#ffffff", fontFamily: "geist", radius: "medium" }
+export const DEFAULT_THEME: ThemeTokens = { primaryColor: "#FF5B25", backgroundColor: "#FFF8F4", cardColor: "#ffffff", fontFamily: "geist", radius: "medium" }
 
 export const FONT_STACKS: Record<ThemeTokens["fontFamily"], { label: string; css: string }> = {
   geist: { label: "Geist", css: "var(--font-sans), ui-sans-serif, system-ui, sans-serif" },
@@ -26,7 +26,7 @@ export const RADIUS: Record<ThemeTokens["radius"], { label: string; css: string 
 }
 
 export const PRESETS: { name: string; theme: Pick<ThemeTokens, "primaryColor" | "backgroundColor" | "cardColor"> }[] = [
-  { name: "Classic", theme: { primaryColor: "#171717", backgroundColor: "#f5f5f5", cardColor: "#ffffff" } },
+  { name: "ReplyForms", theme: { primaryColor: "#FF5B25", backgroundColor: "#FFF8F4", cardColor: "#ffffff" } },
   { name: "Ocean", theme: { primaryColor: "#1d4ed8", backgroundColor: "#e0f2fe", cardColor: "#ffffff" } },
   { name: "Forest", theme: { primaryColor: "#15803d", backgroundColor: "#ecfdf5", cardColor: "#ffffff" } },
   { name: "Sunset", theme: { primaryColor: "#ea580c", backgroundColor: "#fff7ed", cardColor: "#fffbf5" } },
@@ -48,15 +48,27 @@ export const readableOn = (hex: string) => (luminance(hex) > 0.179 ? "#0a0a0a" :
 
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)
 
+// Only the default palette follows the surrounding app theme. Authored palettes stay fixed.
+export function usesDefaultColors(theme: Partial<ThemeTokens> | null | undefined) {
+  const t = { ...DEFAULT_THEME, ...theme }
+  return (
+    t.primaryColor === DEFAULT_THEME.primaryColor &&
+    t.backgroundColor === DEFAULT_THEME.backgroundColor &&
+    t.cardColor === DEFAULT_THEME.cardColor
+  )
+}
+
 /**
  * CSS variables that re-skin every shadcn component inside the form: text colour follows
  * the card colour, borders/muted text are mixed from it, so any palette stays legible.
  */
 export function themeVars(input: Partial<ThemeTokens> | null | undefined): CSSProperties {
   const t = { ...DEFAULT_THEME, ...input }
-  const card = isHex(t.cardColor) ? t.cardColor : DEFAULT_THEME.cardColor
+  const baseCard = isHex(t.cardColor) ? t.cardColor : DEFAULT_THEME.cardColor
   const primary = isHex(t.primaryColor) ? t.primaryColor : DEFAULT_THEME.primaryColor
-  const fg = readableOn(card)
+  const adaptive = usesDefaultColors(t)
+  const card = adaptive ? "var(--rf-form-card)" : baseCard
+  const fg = adaptive ? "var(--rf-form-text)" : readableOn(baseCard)
   const mix = (pct: number) => `color-mix(in oklab, ${fg} ${pct}%, ${card})`
   return {
     "--background": card,
@@ -66,6 +78,8 @@ export function themeVars(input: Partial<ThemeTokens> | null | undefined): CSSPr
     "--popover": card,
     "--popover-foreground": fg,
     "--primary": primary,
+    "--cta": primary,
+    "--cta-text": readableOn(primary),
     "--primary-foreground": readableOn(primary),
     "--secondary": mix(8),
     "--secondary-foreground": fg,
