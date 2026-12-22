@@ -959,7 +959,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Short-lived download link for an uploaded file (VIEWER+) */
+        /** Short-lived link to save an uploaded file, or to show an image (VIEWER+) */
         get: operations["getFilesFileIdUrl"];
         put?: never;
         post?: never;
@@ -1020,6 +1020,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formId}/submissions/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where responses came from, most common first (VIEWER+) */
+        get: operations["getFormsFormIdSubmissionsSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest responses of every form you can open (VIEWER+) */
+        get: operations["getWorkspacesWorkspaceIdResponses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/submissions/{submissionId}/notes": {
         parameters: {
             query?: never;
@@ -1062,7 +1096,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Saved views (VIEWER+) */
+        /** Shared views and your own (VIEWER+) */
         get: operations["getFormsFormIdViews"];
         put?: never;
         /** Save the current filters as a view (REVIEWER+) */
@@ -1894,6 +1928,23 @@ export interface paths {
         put?: never;
         /** Ask for approval (REVIEWER+) */
         post: operations["postSubmissionsSubmissionIdApprovals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/approvals/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject several at once, where asked */
+        post: operations["postWorkspacesWorkspaceIdApprovalsDecide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2870,6 +2921,8 @@ export interface components {
         };
         FormSettings: {
             submitLabel?: string;
+            nextLabel?: string;
+            backLabel?: string;
             thankYouTitle?: string;
             thankYouMessage?: string;
             redirectUrl?: string;
@@ -3083,6 +3136,8 @@ export interface components {
             schema: components["schemas"]["FormDefinition"];
             settings: {
                 submitLabel: string | null;
+                nextLabel: string | null;
+                backLabel: string | null;
                 thankYouTitle: string | null;
                 thankYouMessage: string | null;
                 redirectUrl: string | null;
@@ -3213,6 +3268,8 @@ export interface components {
                 offlineAt: string | null;
                 referrer: string | null;
                 userAgent: string | null;
+                source: string | null;
+                utm: components["schemas"]["CampaignTags"];
             };
         };
         FileAnswer: {
@@ -3230,6 +3287,24 @@ export interface components {
             test: boolean;
             paidAt: string | null;
         };
+        CampaignTags: {
+            medium: string | null;
+            campaign: string | null;
+            term: string | null;
+            content: string | null;
+        };
+        RecentResponse: {
+            id: string;
+            form: {
+                id: string;
+                title: string;
+            };
+            respondent: string | null;
+            /** @enum {string} */
+            stage: "new" | "in_progress" | "waiting" | "done" | "declined";
+            /** Format: date-time */
+            createdAt: string;
+        };
         SubmissionNote: {
             id: string;
             body: string;
@@ -3243,6 +3318,8 @@ export interface components {
             /** @enum {string} */
             layout: "table" | "board";
             filters: components["schemas"]["ResponseFilters"];
+            shared: boolean;
+            mine: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -3259,6 +3336,7 @@ export interface components {
             stage?: "new" | "in_progress" | "waiting" | "done" | "declined";
             tag?: string;
             assignee?: string;
+            source?: string;
         };
         SubmissionPage: {
             submissions: components["schemas"]["Submission"][];
@@ -3488,6 +3566,15 @@ export interface components {
             /** @constant */
             kind: "files";
             files: number;
+            latest: {
+                fileId: string;
+                name: string;
+                size: number;
+                mime: string;
+                responseId: string;
+                /** Format: date-time */
+                at: string;
+            }[];
         } | {
             fieldId: string;
             label: string;
@@ -3806,6 +3893,8 @@ export interface components {
                 }[];
                 device: string | null;
                 referrer: string | null;
+                source: string | null;
+                campaign: string | null;
             }[];
         };
         ApprovalFlow: {
@@ -3876,6 +3965,13 @@ export interface components {
             createdAt: string;
             finishedAt: string | null;
         };
+        ApprovalsDecided: {
+            decided: number;
+            skipped: {
+                id: string;
+                reason: string;
+            }[];
+        };
         ApprovalLink: {
             /** @enum {string} */
             status: "pending" | "approved" | "rejected" | "cancelled";
@@ -3922,12 +4018,15 @@ export interface components {
             verified: boolean;
             pointsHere: boolean;
             checkedAt: string | null;
+            zone: string | null;
             records: {
                 /** @enum {string} */
                 type: "TXT" | "CNAME";
                 name: string;
                 value: string;
                 found: boolean;
+                problem: ("missing" | "wrong_value" | "wrong_name") | null;
+                seen: string[];
             }[];
             pages: {
                 id: string;
@@ -8215,6 +8314,13 @@ export interface operations {
                         [key: string]: unknown;
                     };
                     referrer?: string;
+                    source?: string;
+                    utm?: {
+                        medium?: string;
+                        campaign?: string;
+                        term?: string;
+                        content?: string;
+                    };
                     accessToken?: string;
                 };
             };
@@ -8348,6 +8454,13 @@ export interface operations {
                     website?: string;
                     turnstileToken?: string;
                     referrer?: string;
+                    source?: string;
+                    utm?: {
+                        medium?: string;
+                        campaign?: string;
+                        term?: string;
+                        content?: string;
+                    };
                     visitorId?: string;
                     accessToken?: string;
                     emailToken?: string;
@@ -9328,7 +9441,9 @@ export interface operations {
     };
     getFilesFileIdUrl: {
         parameters: {
-            query?: never;
+            query?: {
+                preview?: "true" | "false";
+            };
             header?: never;
             path: {
                 fileId: string;
@@ -9615,6 +9730,175 @@ export interface operations {
                                 tag: string;
                                 count: number;
                             }[];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getFormsFormIdSubmissionsSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            sources: {
+                                source: string;
+                                count: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspacesWorkspaceIdResponses: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            responses: components["schemas"]["RecentResponse"][];
                         };
                     };
                 };
@@ -10029,6 +10313,7 @@ export interface operations {
                      */
                     layout?: "table" | "board";
                     filters: components["schemas"]["ResponseFilters"];
+                    shared?: boolean;
                 };
             };
         };
@@ -10133,6 +10418,7 @@ export interface operations {
                      */
                     layout?: "table" | "board";
                     filters: components["schemas"]["ResponseFilters"];
+                    shared?: boolean;
                 };
             };
         };
@@ -10301,6 +10587,7 @@ export interface operations {
                 stage?: "new" | "in_progress" | "waiting" | "done" | "declined";
                 tag?: string;
                 assignee?: string;
+                source?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -10480,6 +10767,7 @@ export interface operations {
                 stage?: "new" | "in_progress" | "waiting" | "done" | "declined";
                 tag?: string;
                 assignee?: string;
+                source?: string;
             };
             header?: never;
             path: {
@@ -10681,6 +10969,7 @@ export interface operations {
                     stage?: "new" | "in_progress" | "waiting" | "done" | "declined";
                     tag?: string;
                     assignee?: string;
+                    source?: string;
                     /**
                      * @default csv
                      * @enum {string}
@@ -13247,6 +13536,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
+                unread?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -15291,6 +15581,96 @@ export interface operations {
             };
             /** @description Conflict (e.g. stale revision) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postWorkspacesWorkspaceIdApprovalsDecide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    /** @default  */
+                    comment?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["ApprovalsDecided"];
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

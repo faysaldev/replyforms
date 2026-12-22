@@ -4,6 +4,7 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDro
 import { MessageSquareTextIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { Board, BOARD_COLUMN } from "@/components/app/board"
 import { TagChip } from "@/components/app/tag-input"
 import { UserAvatar } from "@/components/app/user-avatar"
 import { Button } from "@/components/ui/button"
@@ -46,7 +47,7 @@ function Card({ submission: s, columns, dragging }: CardData & { dragging?: bool
     <div className={cn("flex flex-col gap-1.5 rounded-lg border bg-background p-3 text-left text-sm shadow-xs", dragging && "rotate-1 shadow-lg")}>
       <p className="line-clamp-2 font-medium break-words">{title}</p>
       {lines.map((l) => (
-        <p key={l.id} className="line-clamp-1 text-xs break-words text-muted-foreground">
+        <p key={l.id} className="truncate text-xs text-muted-foreground">
           {l.label}: {l.text}
         </p>
       ))}
@@ -103,7 +104,7 @@ function Column({ formId, filters, stage, disabled, onOpen }: { formId: string; 
     <section
       ref={setNodeRef}
       aria-label={STAGES.find((s) => s.id === stage)!.label}
-      className={cn("flex w-72 shrink-0 flex-col rounded-xl border bg-muted/40 transition-colors", isOver && "border-primary/50 bg-primary/5")}
+      className={cn("flex flex-col rounded-xl border bg-muted/40 transition-colors", BOARD_COLUMN, isOver && "border-primary/50 bg-primary/5")}
     >
       <h2 className="flex items-center justify-between px-3 py-2.5 text-sm font-medium">
         <StageLabel stage={stage} />
@@ -145,11 +146,11 @@ export function ResponseBoard({ formId, filters, editable, onOpen }: { formId: s
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActive(null)}>
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <Board dragging={active !== null}>
         {STAGES.map((s) => (
           <Column key={s.id} formId={formId} filters={base} stage={s.id} disabled={!editable} onOpen={onOpen} />
         ))}
-      </div>
+      </Board>
       <DragOverlay dropAnimation={null}>{active && <Card {...active} dragging />}</DragOverlay>
     </DndContext>
   )

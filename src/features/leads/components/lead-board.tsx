@@ -4,6 +4,7 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDro
 import { ListTodoIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { Board, BOARD_COLUMN } from "@/components/app/board"
 import { TagChip } from "@/components/app/tag-input"
 import { UserAvatar } from "@/components/app/user-avatar"
 import { Button } from "@/components/ui/button"
@@ -82,7 +83,7 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={LEAD_STAGES.find((s) => s.id === stage)!.label}
-      className={cn("flex w-64 shrink-0 flex-col rounded-xl border bg-muted/40 transition-colors", isOver && "border-primary/50 bg-primary/5")}
+      className={cn("flex flex-col rounded-xl border bg-muted/40 transition-colors", BOARD_COLUMN, isOver && "border-primary/50 bg-primary/5")}
     >
       <h2 className="flex items-center justify-between px-3 py-2.5 text-sm font-medium">
         <LeadStageLabel stage={stage} />
@@ -133,11 +134,11 @@ export function LeadBoard({
         if (over && over.id !== lead.stage) move(lead, over.id as LeadStage, (e) => toast.error(errorMessage(e)))
       }}
     >
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <Board dragging={active !== null}>
         {board.data.map((c) => (
           <Column key={c.stage} {...c} disabled={!editable} onOpen={onOpen} onShowAll={() => onShowStage(c.stage)} />
         ))}
-      </div>
+      </Board>
       <DragOverlay dropAnimation={null}>{active && <Card lead={active} dragging />}</DragOverlay>
     </DndContext>
   )

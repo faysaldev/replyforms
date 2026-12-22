@@ -21,8 +21,11 @@ const def: FormDefinition = {
 
 describe("texts to translate", () => {
   it("lists what respondents see, once, and no hidden fields", () => {
-    const keys = translatableTexts({ title: "Survey", description: null, settings: DEFAULT_SETTINGS }, def).flatMap((g) => g.texts.map((t) => t.key))
-    expect(keys).toEqual(["form.title", "f.name.label", "f.name.placeholder", "f.grid.label", "f.grid.r.row1", "f.grid.o.col1", "e.end1.title"])
+    const texts = translatableTexts({ title: "Survey", description: null, settings: { ...DEFAULT_SETTINGS, nextLabel: "Go on" } }, def).flatMap((g) => g.texts)
+    const keys = texts.filter((t) => !t.builtIn).map((t) => t.key)
+    expect(keys).toEqual(["form.title", "f.name.label", "f.name.placeholder", "f.grid.label", "f.grid.r.row1", "f.grid.o.col1", "settings.nextLabel", "e.end1.title"])
+    // Buttons without a text of their own can get one, but nothing is missing without.
+    expect(texts.filter((t) => t.builtIn).map((t) => t.key)).toEqual(["settings.submitLabel", "settings.backLabel"])
   })
 })
 

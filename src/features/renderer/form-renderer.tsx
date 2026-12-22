@@ -39,6 +39,8 @@ interface FormRendererProps {
   /** Preview: validates like the real form but saves nothing (file questions can't be answered). */
   preview?: boolean
   submitLabel?: string | null
+  nextLabel?: string | null
+  backLabel?: string | null
   thankYou?: ThankYou
   /** Rendered above the submit button on the last page (honeypot, bot challenge). */
   beforeSubmit?: ReactNode
@@ -93,6 +95,8 @@ export function FormRenderer({
   layout = "classic",
   preview = false,
   submitLabel,
+  nextLabel,
+  backLabel,
   thankYou,
   beforeSubmit,
   afterActions,
@@ -449,12 +453,12 @@ export function FormRenderer({
         <div className={cn("flex gap-2", history.length > 1 ? "justify-between" : "justify-end")}>
           {history.length > 1 && (
             <Button type="button" variant="outline" onClick={back} disabled={submitting}>
-              {m.back}
+              {backLabel || m.back}
             </Button>
           )}
           <Button type="submit" disabled={submitting || !ready} className={cn("rf-button min-w-28", !ready && "disabled:opacity-100")}>
             {submitting && <Spinner data-icon="inline-start" />}
-            {isLast ? submitLabel || m.submit : m.next}
+            {isLast ? submitLabel || m.submit : nextLabel || m.next}
           </Button>
         </div>
       )}

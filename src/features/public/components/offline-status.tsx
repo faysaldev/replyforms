@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { fill, preloadLanguages, useI18n } from "@/features/i18n/context"
+import { cn } from "@/lib/utils"
 import type { PublicForm } from "@/lib/api/server"
 import { forget, forgetOldFiles, retryRefused, sendWaiting, waitingFor, type Waiting } from "../offline"
 
@@ -55,6 +56,25 @@ interface InstallEvent extends Event {
   prompt: () => Promise<unknown>
 }
 
+/** One line per response on this device. Only when it was filled in: others may use this device too. */
+function Responses({ items, sending }: { items: Waiting[]; sending: string | null }) {
+  const { language, m } = useI18n()
+  const when = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" })
+  return (
+    <ul className="flex w-full flex-col divide-y">
+      {items.map((i) => (
+        <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
+          <span>{i.body.offline ? fill(m.filledIn, { when: when.format(i.body.offline.filledAt) }) : null}</span>
+          <span className={cn("flex shrink-0 items-center gap-1.5", i.refused ? "text-destructive" : "text-muted-foreground")}>
+            {sending === i.id && <Spinner className="size-3" />}
+            {i.refused ? m.notSent : sending === i.id ? m.isSending : m.isWaiting}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * Above the form: whether there is internet, what waits on this device, and what couldn't be
  * sent. `round` changes when a response was added.
@@ -65,6 +85,7 @@ export function OfflineStatus({ form, accessToken, embedded, round }: { form: Pu
   const enabled = form.settings.offline
   const [items, setItems] = useState<Waiting[]>([])
   const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [ready, setReady] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -81,7 +102,11 @@ export function OfflineStatus({ form, accessToken, embedded, round }: { form: Pu
     if (before) setSent(false)
     if (!navigator.onLine) return
     setBusy(true)
-    const again = await sendWaiting().catch(() => null)
+    const again = await sendWaiting((id) => {
+      setSending(id)
+      void refresh() // the ones before it are gone
+    }).catch(() => null)
+    setSending(null)
     await refresh()
     if (before && (await waitingFor(form.slug).catch(() => [])).length === 0) setSent(true)
     setBusy(false)
@@ -138,14 +163,15 @@ export function OfflineStatus({ form, accessToken, embedded, round }: { form: Pu
       )}
       {sent && <p className="rounded-lg bg-muted px-3 py-2 text-foreground">{m.allSent}</p>}
       {waiting.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2 text-foreground">
-          {fill(m.waiting, { n: waiting.length })}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2 text-foreground">
+          <p className="flex-1 font-medium">{fill(m.waiting, { n: waiting.length })}</p>
           {online && (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void send()}>
+            <Button type="button" size="sm" disabled={busy} onClick={() => void send()}>
               {busy && <Spinner data-icon="inline-start" />} {m.sendNow}
             </Button>
           )}
-        </p>
+          <Responses items={waiting} sending={sending} />
+        </div>
       )}
       {refused.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-destructive/40 px-3 py-2">
@@ -178,6 +204,7 @@ export function OfflineStatus({ form, accessToken, embedded, round }: { form: Pu
               </Button>
             </span>
           )}
+          <Responses items={refused} sending={null} />
         </div>
       )}
       {online && (ready || install) && (

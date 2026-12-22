@@ -9,8 +9,9 @@ import {
   EyeIcon,
   FileTextIcon,
   HistoryIcon,
-  InfoIcon,
   LanguagesIcon,
+  PanelLeftIcon,
+  PanelRightIcon,
   PauseCircleIcon,
   PaletteIcon,
   PlugIcon,
@@ -19,12 +20,12 @@ import {
   TriangleAlertIcon,
   WorkflowIcon,
   SparklesIcon,
+  type LucideIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useMemo, type ReactNode } from "react"
+import { useMemo } from "react"
 import { toast } from "sonner"
-import { UserAvatar } from "@/components/app/user-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -36,20 +37,44 @@ import { FormTabs } from "@/features/forms/components/form-tabs"
 import { StatusBadge } from "@/features/forms/components/status-badge"
 import { useWorkspace } from "@/features/workspaces/context"
 import { ApiError, errorMessage } from "@/lib/api/errors"
-import { formatDate } from "@/lib/format"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
+import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { estimateSeconds, formatDuration } from "../lib/estimate"
 import { logicIssues } from "@/features/logic/validate"
 import { scrollToElement } from "@/lib/motion"
 import { isDirty, useBuilder, useBuilderStoreApi } from "../store"
 
-function Meta({ label, children }: { label: string; children: ReactNode }) {
+/** A side panel that folds away. */
+interface Panel {
+  open: boolean
+  toggle: () => void
+}
+
+function PanelToggle({ side, open, toggle }: Panel & { side: "left" | "right" }) {
+  const Icon = side === "left" ? PanelLeftIcon : PanelRightIcon
+  const label = `${open ? "Hide" : "Show"} ${side === "left" ? "elements" : "field settings"}`
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">{children}</div>
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label} aria-expanded={open} onClick={toggle} className={cn(!open && "text-primary")}>
+          <Icon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function Tool({ icon: Icon, label, count = 0, warning, onClick }: { icon: LucideIcon; label: string; count?: number; warning?: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" size="sm" title={label} onClick={onClick}>
+      <Icon data-icon="inline-start" />
+      <span className="sr-only @3xl/tools:not-sr-only">{label}</span>
+      {count > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{count}</span>}
+      {warning && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={warning} />}
+    </Button>
   )
 }
 
@@ -81,7 +106,11 @@ function PublishButton() {
 
   if (form.status === "ARCHIVED") {
     return (
-      <Button variant="outline" disabled={unarchive.isPending} onClick={() => unarchive.mutate(form.id, { onSuccess: () => toast.success("Form unarchived"), onError: (e) => toast.error(errorMessage(e)) })}>
+      <Button
+        variant="outline"
+        disabled={unarchive.isPending}
+        onClick={() => unarchive.mutate(form.id, { onSuccess: () => toast.success("Form unarchived"), onError: (e) => toast.error(errorMessage(e)) })}
+      >
         <ArchiveRestoreIcon data-icon="inline-start" /> Unarchive
       </Button>
     )
@@ -134,7 +163,21 @@ function PublishButton() {
   )
 }
 
-export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLogic, onLanguages, onDesign, onIntegrations }: { onPreview: () => void; onVersions: () => void; onDetails: () => void; onShare: () => void; onLogic: () => void; onLanguages: () => void; onDesign: () => void; onIntegrations: () => void }) {
+interface BuilderHeaderProps {
+  /** Left out where the panel is a drawer. */
+  left?: Panel
+  right?: Panel
+  onPreview: () => void
+  onVersions: () => void
+  onDetails: () => void
+  onShare: () => void
+  onLogic: () => void
+  onLanguages: () => void
+  onDesign: () => void
+  onIntegrations: () => void
+}
+
+export function BuilderHeader({ left, right, onPreview, onVersions, onDetails, onShare, onLogic, onLanguages, onDesign, onIntegrations }: BuilderHeaderProps) {
   const { form, readOnly } = useBuilderContext()
   const { workspace } = useWorkspace()
   const router = useRouter()
@@ -200,15 +243,19 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
             afterDelete={() => router.replace(formsPath)}
             extra={
               <>
-                <DropdownMenuItem onSelect={onDetails}>
-                  <InfoIcon /> Form settings
+                <DropdownMenuItem onSelect={() => void copyLink()}>
+                  <CopyIcon /> Copy form link
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onPreview}>
-                  <EyeIcon /> Preview
+                <DropdownMenuItem asChild>
+                  <a href={`/print/forms/${form.id}`} target="_blank" rel="noreferrer">
+                    <FileTextIcon /> PDF preview
+                  </a>
                 </DropdownMenuItem>
                 {!readOnly && form.status === "PUBLISHED" && (
                   <DropdownMenuItem
-                    onSelect={() => unpublish.mutate(form.id, { onSuccess: () => toast.success("Form closed: it no longer accepts responses"), onError: (e) => toast.error(errorMessage(e)) })}
+                    onSelect={() =>
+                      unpublish.mutate(form.id, { onSuccess: () => toast.success("Form closed: it no longer accepts responses"), onError: (e) => toast.error(errorMessage(e)) })
+                    }
                   >
                     <PauseCircleIcon /> Close form
                   </DropdownMenuItem>
@@ -221,55 +268,35 @@ export function BuilderHeader({ onPreview, onVersions, onDetails, onShare, onLog
       </header>
 
       {/* Smaller windows: the header has no room for the sections, so they get their own row. */}
-      <div className="flex shrink-0 justify-center border-b py-2 xl:hidden">
+      <div className="flex shrink-0 justify-center border-b px-2 py-1.5 xl:hidden">
         <FormTabs workspaceSlug={workspace.slug} formId={form.id} />
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 border-b px-4 py-3">
-        <Meta label="Updated By">
-          <UserAvatar user={{ name: form.updatedBy.name, email: form.updatedBy.name ?? "?", avatarUrl: null }} className="size-5 rounded-full text-[10px]" />
-          <span className="truncate">{form.updatedBy.name ?? "Unknown"}</span>
-        </Meta>
-        <Meta label="Updated at">{formatDate(form.updatedAt)}</Meta>
-        <Meta label="Type">
-          <Badge variant="secondary" className="bg-brand/10 text-primary">
-            {form.type ?? "Form"}
-          </Badge>
-        </Meta>
-        <Meta label="Time to complete">{estimate}</Meta>
-        <Meta label="Link">
-          <span className="max-w-48 truncate underline underline-offset-4">{publicUrl.replace(/^https?:\/\//, "")}</span>
-          <Button variant="ghost" size="icon-xs" aria-label="Copy form link" onClick={() => void copyLink()}>
-            <CopyIcon />
-          </Button>
-        </Meta>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={onLogic}>
-            <WorkflowIcon data-icon="inline-start" /> Logic
-            {ruleCount > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{ruleCount}</span>}
-            {wrongRules > 0 && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={`${wrongRules} ${wrongRules === 1 ? "problem" : "problems"} in the logic`} />}
-          </Button>
-          <Button variant="outline" onClick={onLanguages}>
-            <LanguagesIcon data-icon="inline-start" /> Languages
-            {def.languages.others.length > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{def.languages.others.length + 1}</span>}
-          </Button>
-          <Button variant="outline" onClick={onDesign}>
-            <PaletteIcon data-icon="inline-start" /> Design
-          </Button>
-          <Button variant="outline" onClick={onIntegrations}>
-            <PlugIcon data-icon="inline-start" /> Integrations
-          </Button>
-          <Button variant="outline" asChild>
-            <a href={`/print/forms/${form.id}`} target="_blank" rel="noreferrer">
-              <FileTextIcon data-icon="inline-start" /> PDF Preview
-            </a>
-          </Button>
-          <Button variant="outline" onClick={onPreview}>
-            <EyeIcon data-icon="inline-start" /> Preview Form
-          </Button>
-          <Button variant="outline" size="icon" aria-label="Form settings" onClick={onDetails}>
-            <SettingsIcon />
-          </Button>
+      {/* One row of tools. Without room for their names they keep the icon, and the name stays for screen readers and as a hint. */}
+      <div className="@container/tools shrink-0 border-b">
+        <div className="flex h-12 items-center gap-1 px-2 md:px-3">
+          {left && <PanelToggle side="left" {...left} />}
+          <p className="hidden min-w-0 flex-1 items-center gap-1.5 truncate text-sm text-muted-foreground @5xl/tools:flex">
+            <span className="truncate" title={`${formatDateTime(form.updatedAt)}${form.updatedBy.name ? ` by ${form.updatedBy.name}` : ""}`}>
+              {form.type ?? "Form"} · {estimate} to complete · changed {formatRelative(form.updatedAt)}
+              {form.updatedBy.name && ` by ${form.updatedBy.name}`}
+            </span>
+          </p>
+          <div className="ml-auto flex items-center gap-0.5 max-md:mx-auto max-md:w-full max-md:justify-between">
+            <Tool
+              icon={WorkflowIcon}
+              label="Logic"
+              onClick={onLogic}
+              count={ruleCount}
+              warning={wrongRules > 0 ? `${wrongRules} ${wrongRules === 1 ? "problem" : "problems"} in the logic` : undefined}
+            />
+            <Tool icon={LanguagesIcon} label="Languages" onClick={onLanguages} count={def.languages.others.length && def.languages.others.length + 1} />
+            <Tool icon={PaletteIcon} label="Design" onClick={onDesign} />
+            <Tool icon={PlugIcon} label="Integrations" onClick={onIntegrations} />
+            <Tool icon={EyeIcon} label="Preview" onClick={onPreview} />
+            <Tool icon={SettingsIcon} label="Settings" onClick={onDetails} />
+          </div>
+          {right && <PanelToggle side="right" {...right} />}
         </div>
       </div>
 

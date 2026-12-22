@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { errorMessage } from "@/lib/api/errors"
-import { formatRelative } from "@/lib/format"
+import { formatDay, formatRelative } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useMarkRead, useNotifications, type Notification } from "../api"
 import { describeNotification } from "../describe"
@@ -47,8 +47,17 @@ function Row({ notification: n, onOpen }: { notification: Notification; onOpen: 
   )
 }
 
-export function NotificationList({ onOpen, all = false }: { onOpen?: () => void; /** Offer older ones. */ all?: boolean }) {
-  const list = useNotifications()
+interface NotificationListProps {
+  onOpen?: () => void
+  /** Offer older ones. */
+  all?: boolean
+  /** Leave out what was read. */
+  unread?: boolean
+}
+
+/** Newest first, day by day. */
+export function NotificationList({ onOpen, all = false, unread = false }: NotificationListProps) {
+  const list = useNotifications(unread)
   const markRead = useMarkRead()
   const items = list.data?.pages.flatMap((p) => p.notifications) ?? []
 
@@ -62,22 +71,33 @@ export function NotificationList({ onOpen, all = false }: { onOpen?: () => void;
     )
   }
   if (list.isError) return <p className="p-4 text-sm text-destructive">{errorMessage(list.error)}</p>
-  if (items.length === 0) return <p className="px-4 py-10 text-center text-sm text-muted-foreground">Nothing yet. New responses, assignments and notes show up here.</p>
+  if (items.length === 0) {
+    return (
+      <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+        {unread ? "You're up to date: nothing unread." : "Nothing yet. New responses, assignments and notes show up here."}
+      </p>
+    )
+  }
   return (
     <>
-      <ul className="divide-y">
-        {items.map((n) => (
-          <li key={n.id}>
-            <Row
-              notification={n}
-              onOpen={() => {
-                if (!n.read) markRead.mutate([n.id])
-                onOpen?.()
-              }}
-            />
-          </li>
-        ))}
-      </ul>
+      {[...Map.groupBy(items, (n) => formatDay(n.createdAt))].map(([day, group]) => (
+        <section key={day} aria-label={day}>
+          <h3 className="sticky top-0 z-1 border-y bg-muted px-4 py-1.5 text-xs font-medium text-muted-foreground in-[section:first-child]:border-t-0">{day}</h3>
+          <ul className="divide-y">
+            {group.map((n) => (
+              <li key={n.id}>
+                <Row
+                  notification={n}
+                  onOpen={() => {
+                    if (!n.read) markRead.mutate([n.id])
+                    onOpen?.()
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {all && list.hasNextPage && (
         <div className="border-t p-3 text-center">
           <Button variant="outline" size="sm" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>

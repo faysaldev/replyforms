@@ -18,7 +18,7 @@ import { currentResumeToken, forgetResumeToken, takeResumeToken } from "../resum
 import { draftKeyOf, forgetDrafts } from "../drafts"
 import { goTo } from "../leave"
 import { createLocalUploader, deliver, forgetFiles, isTemporary, keepForLater, type SubmitBody } from "../offline"
-import { attemptIdFor, createProgressTracker, deviceId, endAttempt, sendEvent } from "../tracking"
+import { attemptIdFor, campaignTags, createProgressTracker, deviceId, endAttempt, sendEvent, trafficSource } from "../tracking"
 import { createUploader } from "../upload"
 import { trackResponse } from "../visit-tags"
 import { EmailCodePanel, SaveForLater } from "./email-panels"
@@ -140,7 +140,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
         void api
           .POST("/public/forms/{slug}/partial", {
             params: { path: { slug: form.slug } },
-            body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined, accessToken },
+            body: { visitorId: visitorId.current, answers, referrer: document.referrer || undefined, source: trafficSource(), utm: campaignTags(), accessToken },
           })
           .catch(() => undefined)
       }, 4000)
@@ -221,6 +221,8 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       website: honeypot.current?.value || undefined,
       turnstileToken: token ?? undefined,
       referrer: document.referrer || undefined,
+      source: trafficSource(),
+      utm: campaignTags(),
       visitorId: visitorId.current || undefined,
       deviceId: deviceId(),
       resumeToken: currentResumeToken(form.slug),
@@ -306,7 +308,9 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
           description={form.description ? t("form.description", form.description) : null}
           definition={localized}
           layout={form.theme.layout}
-          submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : payment ? m.continueToPay : null}
+          submitLabel={t("settings.submitLabel", form.settings.submitLabel ?? "") || (payment ? m.continueToPay : null)}
+          nextLabel={t("settings.nextLabel", form.settings.nextLabel ?? "")}
+          backLabel={t("settings.backLabel", form.settings.backLabel ?? "")}
           onAnswer={onAnswer}
           onPage={onPage}
           extraAnswers={hidden}

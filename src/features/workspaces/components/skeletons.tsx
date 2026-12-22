@@ -16,7 +16,7 @@ export function SidebarSkeleton() {
       data-state="expanded"
       data-variant="inset"
       data-side="left"
-      className="peer hidden w-(--sidebar-width) shrink-0 flex-col gap-2 p-2 md:flex"
+      className="peer hidden w-(--sidebar-width) shrink-0 flex-col gap-2 p-2 lg:flex"
     >
       <Skeleton className="h-12 w-full rounded-lg" />
       <div className="flex flex-col gap-1 px-2 pt-2">

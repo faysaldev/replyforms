@@ -59,6 +59,15 @@ export function useStartApproval(submissionId: string) {
   return useMutation({ mutationFn: () => unwrap(api.POST("/submissions/{submissionId}/approvals", byResponse(submissionId))), onSuccess: useRefresh() })
 }
 
+/** One answer for several approvals. */
+export function useDecideMany() {
+  const { workspace } = useWorkspace()
+  return useMutation({
+    mutationFn: (body: { ids: string[]; decision: Decision; comment: string }) => unwrap(api.POST("/workspaces/{workspaceId}/approvals/decide", { params: { path: { workspaceId: workspace.id } }, body })),
+    onSettled: useRefresh(),
+  })
+}
+
 export function useApprovalActions(approvalId: string) {
   const refresh = useRefresh()
   return {

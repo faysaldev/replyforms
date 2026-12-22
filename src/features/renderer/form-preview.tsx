@@ -52,7 +52,9 @@ export function FormPreview({ form, definition, theme, className }: { form: Prev
             description={form.description ? t("form.description", form.description) : null}
             definition={localized}
             layout={theme.layout}
-            submitLabel={form.settings.submitLabel ? t("settings.submitLabel", form.settings.submitLabel) : null}
+            submitLabel={t("settings.submitLabel", form.settings.submitLabel ?? "")}
+            nextLabel={t("settings.nextLabel", form.settings.nextLabel ?? "")}
+            backLabel={t("settings.backLabel", form.settings.backLabel ?? "")}
             onSubmit={(answers) => previewResult(form, definition, answers, language)}
             preview
           />

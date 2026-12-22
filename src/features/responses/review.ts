@@ -97,6 +97,11 @@ export function useResponseTags(formId: string) {
   return useQuery({ queryKey: queryKeys.tags(formId), queryFn: async () => (await unwrap(api.GET("/forms/{formId}/submissions/tags", byForm(formId)))).tags })
 }
 
+/** Where this form's responses came from, most common first. */
+export function useResponseSources(formId: string) {
+  return useQuery({ queryKey: queryKeys.sources(formId), queryFn: async () => (await unwrap(api.GET("/forms/{formId}/submissions/sources", byForm(formId)))).sources })
+}
+
 export function useNotes(submissionId: string) {
   return useQuery({ queryKey: queryKeys.notes(submissionId), queryFn: async () => (await unwrap(api.GET("/submissions/{submissionId}/notes", bySubmission(submissionId)))).notes })
 }
@@ -129,6 +134,8 @@ export function useSavedViews(formId: string) {
 
 interface ViewInput {
   name: string
+  /** false = only for whoever made it. */
+  shared: boolean
   layout: Layout
   filters: ResponseFilters
 }

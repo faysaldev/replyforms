@@ -143,6 +143,19 @@
     @apply font-sans;
   }
 }
+/* Fingers need more room than a mouse pointer. In `components`, so a class on the element still wins. */
+@layer components {
+  @media (pointer: coarse), (width < 48rem) {
+    [data-variant][data-size]:is(button, a):not([data-variant="link"]), [data-slot="select-trigger"], [data-slot="input"], [data-slot="input-group"], [data-slot="sidebar-menu-button"] {
+      min-height: 2.5rem;
+    }
+    [data-variant][data-size^="icon"]:is(button, a) { min-width: 2.5rem; }
+    [data-variant][data-size$="xs"]:is(button, a) { min-height: 2rem; min-width: 2rem; }
+    [data-slot="tabs-list"][data-variant="default"] { min-height: 2.5rem; }
+    [data-slot="tabs-trigger"] { min-height: 2.125rem; }
+    [data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-checkbox-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="select-item"] { min-height: 2.5rem; }
+  }
+}
 /* A field or page that was just added in the builder. People who prefer less motion only see the selection ring. */
 @keyframes just-added {
   0%, 40% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 45%, transparent); }

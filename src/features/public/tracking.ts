@@ -55,6 +55,18 @@ export function trafficSource(): string | undefined {
   }
 }
 
+/** The link's other utm_ tags. */
+export function campaignTags() {
+  const params = new URLSearchParams(window.location.search)
+  const tags = Object.fromEntries(
+    (["medium", "campaign", "term", "content"] as const).flatMap((name) => {
+      const value = params.get(`utm_${name}`)?.trim()
+      return value ? [[name, value.slice(0, 200)]] : []
+    }),
+  )
+  return Object.keys(tags).length ? tags : undefined
+}
+
 /** Fire-and-forget: analytics must never slow down or break the form. */
 export function sendEvent(slug: string, visitorId: string, event: FormEvent) {
   void api.POST("/public/forms/{slug}/events", { params: { path: { slug } }, body: { visitorId, ...event, source: trafficSource() } }).catch(() => undefined)

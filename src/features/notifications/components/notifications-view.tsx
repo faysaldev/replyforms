@@ -3,9 +3,12 @@
 import { SettingsIcon } from "lucide-react"
 import Link from "next/link"
 import { PageHeader } from "@/components/app/page-header"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useWorkspace } from "@/features/workspaces/context"
+import { useUrlParams } from "@/hooks/use-url-params"
 import { workspacePath } from "@/lib/navigation"
 import { useMarkRead, useUnread } from "../api"
 import { NotificationList } from "./notification-list"
@@ -14,6 +17,8 @@ export function NotificationsView() {
   const { workspace } = useWorkspace()
   const unread = useUnread().data ?? 0
   const markRead = useMarkRead()
+  const { params, setParams } = useUrlParams()
+  const onlyUnread = params.get("show") === "unread"
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
@@ -32,8 +37,18 @@ export function NotificationsView() {
           </>
         }
       />
+      <Tabs value={onlyUnread ? "unread" : "all"} onValueChange={(v) => setParams({ show: v === "unread" ? v : null })}>
+        <TabsList aria-label="Which notifications">
+          <TabsTrigger value="all" className="px-3">
+            All
+          </TabsTrigger>
+          <TabsTrigger value="unread" className="px-3">
+            Unread {unread > 0 && <Badge>{unread > 99 ? "99+" : unread}</Badge>}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
       <Card className="gap-0 overflow-hidden py-0">
-        <NotificationList all />
+        <NotificationList all unread={onlyUnread} />
       </Card>
     </div>
   )

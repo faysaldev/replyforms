@@ -1,21 +1,9 @@
 "use client"
 
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragMoveEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core"
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core"
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
-import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useCallback, useMemo, useState } from "react"
-import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -23,8 +11,7 @@ import { useForm } from "@/features/forms/api"
 import type { FieldType, Form } from "@/features/forms/types"
 import { useWorkspace } from "@/features/workspaces/context"
 import { useMediaQuery } from "@/hooks/use-media-query"
-import { ApiError, errorMessage } from "@/lib/api/errors"
-import { workspacePath } from "@/lib/navigation"
+import { useStoredState } from "@/hooks/use-stored-state"
 import { BuilderContext, type BuilderContextValue, type DropIndicator } from "../context"
 import { FIELD_REGISTRY, createField, fieldTitle } from "../fields/registry"
 import { useAutosave } from "../hooks/use-autosave"
@@ -55,25 +42,10 @@ import { VersionsDialog } from "./versions-dialog"
 /** /w/[workspace]/forms/[formId]/edit */
 export function BuilderView() {
   const { formId } = useParams<{ formId: string }>()
-  const { workspace } = useWorkspace()
   const query = useForm(formId)
 
-  if (query.isPending) return <BuilderSkeleton />
-  if (query.isError) {
-    const notFound = query.error instanceof ApiError && query.error.status === 404
-    return (
-      <div className="flex flex-col items-center gap-3 py-24 text-center">
-        <p className="text-lg font-semibold">{notFound ? "Form not found" : "Couldn't open this form"}</p>
-        <p className="text-sm text-muted-foreground">{notFound ? "It may have been deleted, or it belongs to another workspace." : errorMessage(query.error)}</p>
-        <Button asChild variant="outline">
-          <Link href={workspacePath(workspace.slug, "/forms")}>Back to forms</Link>
-        </Button>
-      </div>
-    )
-  }
-  if (query.data.workspaceId !== workspace.id) {
-    return <p className="py-24 text-center text-sm text-muted-foreground">This form belongs to another workspace.</p>
-  }
+  // Forms that cannot be opened are handled around every form page (FormRoleScope).
+  if (!query.data) return <BuilderSkeleton />
   // key: a different form gets a fresh store.
   return <BuilderRoot key={query.data.id} initial={query.data} />
 }
@@ -98,8 +70,8 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   const flush = useAutosave(formId, user, !readOnly)
   useBuilderShortcuts({ onSave: () => void flush(), enabled: !readOnly })
 
-  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "languages" | "design" | "integrations" | null>(
-    () => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("integrations") ? "integrations" : null),
+  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "languages" | "design" | "integrations" | null>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("integrations") ? "integrations" : null,
   )
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [shared, setShared] = useState(() => readFlag(sharedKey(formId)))
@@ -111,6 +83,10 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   }
   const wide = useMediaQuery("(min-width: 1280px)") // inspector as a side panel
   const desktop = useMediaQuery("(min-width: 1024px)") // palette as a side panel
+
+  /** Side panels the person folded away, on this browser. */
+  const [folded, setFolded] = useStoredState("ff:builder-folded", { left: false, right: false })
+  const toggle = (side: "left" | "right") => setFolded((f) => ({ ...f, [side]: !f[side] }))
 
   // ── inserting ────────────────────────────────────────────────
   const insertField = useCallback(
@@ -192,7 +168,16 @@ function BuilderWorkspace({ formId }: { formId: string }) {
     }
   }
 
-  const insertingDrag = active !== null && (active.kind === "palette" || (indicator !== null && "fieldId" in indicator && store.getState().def.pages.find((p) => p.id === active.pageId)?.fieldIds.includes(indicator.fieldId) === false) || (indicator !== null && "pageId" in indicator && indicator.pageId !== active.pageId))
+  const insertingDrag =
+    active !== null &&
+    (active.kind === "palette" ||
+      (indicator !== null &&
+        "fieldId" in indicator &&
+        store
+          .getState()
+          .def.pages.find((p) => p.id === active.pageId)
+          ?.fieldIds.includes(indicator.fieldId) === false) ||
+      (indicator !== null && "pageId" in indicator && indicator.pageId !== active.pageId))
 
   const ctx = useMemo<BuilderContextValue>(
     () => ({ form, readOnly, readOnlyReason, flush, insertField, insertPage, dropIndicator: indicator, insertingDrag }),
@@ -226,17 +211,39 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   return (
     <BuilderContext.Provider value={ctx}>
       <div className="flex h-full min-h-0 flex-col">
-        <BuilderHeader onPreview={() => setDialog("preview")} onVersions={() => setDialog("versions")} onDetails={() => setDialog("details")} onShare={openShare} onLogic={() => setDialog("logic")} onLanguages={() => setDialog("languages")} onDesign={() => setDialog("design")} onIntegrations={() => setDialog("integrations")} />
+        <BuilderHeader
+          left={!readOnly && desktop ? { open: !folded.left, toggle: () => toggle("left") } : undefined}
+          right={wide ? { open: !folded.right, toggle: () => toggle("right") } : undefined}
+          onPreview={() => setDialog("preview")}
+          onVersions={() => setDialog("versions")}
+          onDetails={() => setDialog("details")}
+          onShare={openShare}
+          onLogic={() => setDialog("logic")}
+          onLanguages={() => setDialog("languages")}
+          onDesign={() => setDialog("design")}
+          onIntegrations={() => setDialog("integrations")}
+        />
 
-        <DndContext sensors={sensors} collisionDetection={builderCollision} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => (setActive(null), setIndicator(null))}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={builderCollision}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => (setActive(null), setIndicator(null))}
+        >
           <div className="flex min-h-0 flex-1">
-            {!readOnly && desktop && <aside className="flex w-72 shrink-0 flex-col border-r" aria-label="Form elements">{leftPanel}</aside>}
+            {!readOnly && desktop && !folded.left && (
+              <aside className="flex w-72 shrink-0 flex-col border-r" aria-label="Form elements">
+                {leftPanel}
+              </aside>
+            )}
 
             <main className="min-w-0 flex-1" aria-label="Form canvas">
               <BuilderCanvas onOpenPalette={desktop ? undefined : () => setPaletteOpen(true)} />
             </main>
 
-            {wide && selectedId && (
+            {wide && selectedId && !folded.right && (
               <aside className="w-80 shrink-0 overflow-y-auto border-l" aria-label="Field settings">
                 <FieldInspector onClose={() => store.getState().select(null)} />
               </aside>
@@ -308,9 +315,9 @@ function BuilderSkeleton() {
         <Skeleton className="h-5 w-48" />
         <Skeleton className="ml-auto h-8 w-24" />
       </div>
-      <div className="flex gap-6 border-b px-4 py-3">
+      <div className="flex h-12 items-center justify-end gap-2 border-b px-4">
         {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-9 w-24" />
+          <Skeleton key={i} className="h-7 w-20" />
         ))}
       </div>
       <div className="flex min-h-0 flex-1">

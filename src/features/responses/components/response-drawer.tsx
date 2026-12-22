@@ -18,6 +18,7 @@ import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { downloadPdf, useSubmission } from "../api"
 import { AnswerValue, formatDuration } from "../format"
+import { sourceLabel } from "../types"
 import { useResponseActions } from "../undo"
 import { PaymentSummary } from "./payment-summary"
 import { ResponseNotes } from "./response-notes"
@@ -130,6 +131,15 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
                     <Separator />
                     <div className="space-y-1 text-xs text-muted-foreground">
                       {s.meta.offlineAt && <p>Filled in without internet on {fullDate.format(new Date(s.meta.offlineAt))}, sent later</p>}
+                      <p className="break-words">
+                        Came from: {sourceLabel(s.meta.source)}
+                        {[
+                          ["campaign", s.meta.utm.campaign],
+                          ["medium", s.meta.utm.medium],
+                          ["term", s.meta.utm.term],
+                          ["content", s.meta.utm.content],
+                        ].map(([name, value]) => value && ` · ${name}: ${value}`)}
+                      </p>
                       {s.meta.referrer && <p className="break-all">Referrer: {s.meta.referrer}</p>}
                       {s.meta.userAgent && <p className="break-all">Device: {s.meta.userAgent}</p>}
                       <p className="font-mono">ID: {s.id}</p>

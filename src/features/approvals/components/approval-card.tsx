@@ -1,7 +1,7 @@
 "use client"
 
 import { BellRingIcon, CheckCircle2Icon, CircleDashedIcon, ClockIcon, XCircleIcon } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { useApprovalActions, type Approval } from "../api"
 import { DecisionForm } from "./decision-form"
 
-const STATUS = {
+export const APPROVAL_STATUS = {
   pending: { label: "Waiting", variant: "outline" },
   approved: { label: "Approved", variant: "secondary" },
   rejected: { label: "Rejected", variant: "destructive" },
@@ -51,7 +51,7 @@ function Step({ approval: a, index }: { approval: Approval; index: number }) {
   )
 }
 
-const FIRST_ANSWERS = 4
+const FIRST_ANSWERS = 6
 
 /** What was answered: the first few, the rest on request. */
 function Answers({ approval: a }: { approval: Approval }) {
@@ -83,21 +83,13 @@ function Answers({ approval: a }: { approval: Approval }) {
   )
 }
 
-/** How one approval stands, and what can be done about it. With a heading it stands on its own, so it also says what was answered. */
-export function ApprovalCard({ approval: a, heading }: { approval: Approval; heading?: ReactNode }) {
+/** How one approval stands, and what can be done about it. `answers`: also says what was answered, away from the response. */
+export function ApprovalDetails({ approval: a, answers = false }: { approval: Approval; answers?: boolean }) {
   const { can } = useWorkspace()
   const { decide, cancel, remind } = useApprovalActions(a.id)
-  const { label, variant } = STATUS[a.status]
   return (
-    <div className="flex flex-col gap-3 rounded-xl border p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 text-sm">
-          {heading}
-          <p className="text-xs text-muted-foreground">Started {formatRelative(a.createdAt)}</p>
-        </div>
-        <Badge variant={variant}>{label}</Badge>
-      </div>
-      {heading && <Answers approval={a} />}
+    <div className="flex flex-col gap-3">
+      {answers && <Answers approval={a} />}
       <ol className="flex flex-col gap-2">
         {a.steps.map((_, i) => (
           <Step key={i} approval={a} index={i} />
@@ -126,6 +118,20 @@ export function ApprovalCard({ approval: a, heading }: { approval: Approval; hea
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** An approval next to the response it is about. */
+export function ApprovalCard({ approval: a }: { approval: Approval }) {
+  const { label, variant } = APPROVAL_STATUS[a.status]
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs text-muted-foreground">Started {formatRelative(a.createdAt)}</p>
+        <Badge variant={variant}>{label}</Badge>
+      </div>
+      <ApprovalDetails approval={a} />
     </div>
   )
 }

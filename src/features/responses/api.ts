@@ -15,6 +15,7 @@ const clean = (f: ResponseFilters): ResponseFilters => ({
   stage: f.stage,
   tag: f.tag || undefined,
   assignee: f.assignee || undefined,
+  source: f.source || undefined,
 })
 
 export function useSubmissions(formId: string, filters: ResponseFilters) {
@@ -33,6 +34,15 @@ export function useSubmission(id: string | null) {
     queryKey: queryKeys.submission(id ?? ""),
     queryFn: () => unwrap(api.GET("/submissions/{submissionId}", { params: { path: { submissionId: id! } } })),
     enabled: id !== null,
+  })
+}
+
+/** The newest responses of all forms, for the start page. */
+export function useRecentResponses(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.recentResponses(workspaceId),
+    queryFn: async () => (await unwrap(api.GET("/workspaces/{workspaceId}/responses", { params: { path: { workspaceId }, query: { limit: 5 } } }))).responses,
+    staleTime: 0,
   })
 }
 
@@ -60,6 +70,15 @@ export async function invalidateResponses(qc: QueryClient, formId: string) {
 export async function openFile(fileId: string) {
   const { url } = await unwrap(api.GET("/files/{fileId}/url", { params: { path: { fileId } } }))
   window.open(url, "_blank", "noopener")
+}
+
+/** A short-lived link that shows an image in the page. */
+export function useFilePreview(fileId: string) {
+  return useQuery({
+    queryKey: queryKeys.filePreview(fileId),
+    queryFn: async () => (await unwrap(api.GET("/files/{fileId}/url", { params: { path: { fileId }, query: { preview: "true" } } }))).url,
+    staleTime: 4 * 60 * 1000, // the link works for 5 minutes
+  })
 }
 
 export type CsvResult = { kind: "downloaded"; rows: number } | { kind: "too-large"; message: string }

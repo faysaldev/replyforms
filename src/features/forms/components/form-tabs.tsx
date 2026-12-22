@@ -19,7 +19,7 @@ export function FormTabs({ workspaceSlug, formId }: { workspaceSlug: string; for
   const pathname = usePathname()
   const counts = useSubmissionCounts(formId).data
   return (
-    <nav aria-label="Form sections" className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+    <nav aria-label="Form sections" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-0.5 [scrollbar-width:none] max-sm:w-full">
       {TABS.map((tab) => {
         const href = workspacePath(workspaceSlug, `/forms/${formId}/${tab.path}`)
         const active = pathname === href
@@ -29,13 +29,13 @@ export function FormTabs({ workspaceSlug, formId }: { workspaceSlug: string; for
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+              "flex shrink-0 items-center justify-center rounded-md px-3 py-1 text-sm font-medium whitespace-nowrap text-muted-foreground max-md:min-h-9 max-sm:flex-1 max-sm:px-2 transition-colors hover:text-foreground",
               active && "bg-background text-foreground shadow-xs",
             )}
           >
             {tab.label}
             {tab.path === "responses" && counts && counts.complete > 0 && (
-              <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums" title={describeCounts(counts)}>
+              <span className="ml-1.5 hidden rounded-full bg-muted sm:inline-foreground/15 px-1.5 text-xs tabular-nums" title={describeCounts(counts)}>
                 {counts.complete.toLocaleString()}
               </span>
             )}

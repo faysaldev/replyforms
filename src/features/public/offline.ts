@@ -128,10 +128,11 @@ export const isTemporary = (error: unknown): error is ApiError => error instance
  * Sends everything that waits, one after the other. Returns how long to wait before trying
  * again (ms), or null when nothing is left to send.
  */
-async function sendAll(): Promise<number | null> {
+async function sendAll(onSending: (id: string) => void): Promise<number | null> {
   for (const item of await waitingFor()) {
     if (item.refused) continue
     try {
+      onSending(item.id)
       await deliver(item)
       await forget(item)
     } catch (error) {
@@ -142,11 +143,11 @@ async function sendAll(): Promise<number | null> {
   return null
 }
 
-/** Only one tab sends at a time; the others hear about it from the database. */
-export async function sendWaiting(): Promise<number | null> {
+/** Only one tab sends at a time; the others hear about it from the database. `onSending`: this one is next. */
+export async function sendWaiting(onSending: (id: string) => void = () => undefined): Promise<number | null> {
   if (!used()) return null
-  if (!navigator.locks) return sendAll()
-  return navigator.locks.request("ff:send", { ifAvailable: true }, (lock) => (lock ? sendAll() : 5000))
+  if (!navigator.locks) return sendAll(onSending)
+  return navigator.locks.request("ff:send", { ifAvailable: true }, (lock) => (lock ? sendAll(onSending) : 5000))
 }
 
 /** Tries refused ones again, with the password proof of now. */

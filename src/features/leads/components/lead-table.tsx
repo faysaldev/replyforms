@@ -128,7 +128,7 @@ export function LeadTable({ filters, onOpen }: { filters: LeadFilters; onOpen: (
                   </TableCell>
                 )}
                 <TableCell className={can("REVIEWER") ? "max-w-0 sm:max-w-60" : "max-w-0 pl-4 sm:max-w-60"}>
-                  <button type="button" className="block max-w-full truncate font-medium underline-offset-4 hover:underline" onClick={() => onOpen(l.id)}>
+                  <button type="button" className="block max-w-full truncate font-medium max-md:py-2 underline-offset-4 hover:underline" onClick={() => onOpen(l.id)}>
                     {leadName(l)}
                   </button>
                   <span className="block truncate text-xs text-muted-foreground">{[l.company, l.name ? l.email : null].filter(Boolean).join(" · ")}</span>

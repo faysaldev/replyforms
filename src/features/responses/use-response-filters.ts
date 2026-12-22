@@ -22,9 +22,10 @@ export function useResponseFilters() {
   const stage = STAGES.find((s) => s.id === params.get("stage"))?.id
   const tag = params.get("tag") || undefined
   const assignee = params.get("assignee") || undefined
+  const source = params.get("source") || undefined
   const layout: Layout = params.get("layout") === "board" ? "board" : "table"
 
-  const filters = useMemo<ResponseFilters>(() => ({ status, q: q || undefined, ...presetRange(preset), stage, tag, assignee }), [status, q, preset, stage, tag, assignee])
+  const filters = useMemo<ResponseFilters>(() => ({ status, q: q || undefined, ...presetRange(preset), stage, tag, assignee, source }), [status, q, preset, stage, tag, assignee, source])
 
   return {
     filters,
@@ -34,12 +35,12 @@ export function useResponseFilters() {
     setSearch,
     openId: params.get("response"),
     /** Anything beyond the Responses / Partial / Spam / All tabs. */
-    narrowed: Boolean(q || stage || tag || assignee) || preset !== "all",
+    narrowed: Boolean(q || stage || tag || assignee || source) || preset !== "all",
     setParams,
     setStage: (next: Stage | undefined) => setParams({ stage: next }),
     clear: () => {
       setSearch("")
-      setParams({ q: null, range: null, stage: null, tag: null, assignee: null })
+      setParams({ q: null, range: null, stage: null, tag: null, assignee: null, source: null })
     },
     /** Shows a saved view (null = the plain list). */
     show: (view: { filters: ResponseFilters; layout: Layout } | null) => {
@@ -51,6 +52,7 @@ export function useResponseFilters() {
         stage: f?.stage,
         tag: f?.tag,
         assignee: f?.assignee,
+        source: f?.source,
         layout: view?.layout === "board" ? "board" : null,
         range: null,
       })
@@ -61,6 +63,6 @@ export type ResponseFilterState = ReturnType<typeof useResponseFilters>
 
 /** Same view, whatever order or empty values the filters have. Dates aren't part of a view. */
 export function sameView(a: { filters: ResponseFilters; layout: Layout }, b: { filters: ResponseFilters; layout: Layout }) {
-  const key = ({ filters: f, layout }: typeof a) => JSON.stringify([layout, f.status, f.q ?? "", f.stage ?? "", f.tag ?? "", f.assignee ?? ""])
+  const key = ({ filters: f, layout }: typeof a) => JSON.stringify([layout, f.status, f.q ?? "", f.stage ?? "", f.tag ?? "", f.assignee ?? "", f.source ?? ""])
   return key(a) === key(b)
 }

@@ -28,7 +28,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-muted",
+        default: "max-w-full justify-start overflow-x-auto bg-muted [scrollbar-width:none]",
         line: "gap-1 bg-transparent",
       },
     },

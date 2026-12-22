@@ -1,21 +1,24 @@
 "use client"
 
-import { LanguagesIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { LanguagesIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import type { FormDefinition, Language } from "@/features/forms/types"
 import { directionOf } from "@/features/i18n/context"
 import { LANGUAGES, LANGUAGE_NAMES } from "@/features/i18n/languages"
+import { useMessages } from "@/features/i18n/use-messages"
 import { pipedIds, plainLabel } from "@/features/logic/piping"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
-import { translatableTexts } from "../lib/translatable"
+import { translatableTexts, type TranslatableText } from "../lib/translatable"
 import { useBuilder, useBuilderStoreApi } from "../store"
 
 /** An empty translation is removed, so the original text shows instead. */
@@ -43,15 +46,27 @@ export function LanguagesDialog({ open, onOpenChange }: { open: boolean; onOpenC
   /** Rows shown when "only missing" was switched on: a row must not vanish while being typed in. */
   const [missingKeys, setMissingKeys] = useState<ReadonlySet<string>>(new Set())
 
+  const [search, setSearch] = useState("")
+
   const groups = useMemo(() => translatableTexts(form, def), [form, def])
   const all = groups.flatMap((g) => g.texts)
   const current = picked && languages.others.includes(picked) ? picked : (languages.others[0] ?? null)
-  const missing = (language: Language) => all.filter((t) => !translations[language]?.[t.key]?.trim())
+  const missing = (language: Language) => all.filter((t) => !t.builtIn && !translations[language]?.[t.key]?.trim())
   const show = (language: Language, only: boolean) => {
     setPicked(language)
     setOnlyMissing(only)
     setMissingKeys(new Set(missing(language).map((t) => t.key)))
   }
+  const needed = all.filter((t) => !t.builtIn).length
+  const original = useMessages(languages.default)
+  const builtIn = useMessages(current ?? languages.default)
+  const query = search.trim().toLowerCase()
+  const matches = (t: TranslatableText) =>
+    !query || [t.text || (t.builtIn && original?.[t.builtIn]), t.what, current && translations[current]?.[t.key]].some((s) => s && s.toLowerCase().includes(query))
+  const shown = groups.flatMap((g) => {
+    const texts = g.texts.filter((t) => matches(t) && (!onlyMissing || missingKeys.has(t.key)))
+    return texts.length ? [{ ...g, texts }] : []
+  })
   const available = LANGUAGES.filter((l) => l !== languages.default && !languages.others.includes(l))
 
   const setDefault = (next: Language) =>
@@ -69,7 +84,8 @@ export function LanguagesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <LanguagesIcon className="size-5" /> Languages
           </DialogTitle>
           <DialogDescription>
-            Respondents see their own language when you offer it, and can switch at the top of the form. Buttons and error messages are translated for you; type the rest here.
+            Respondents see their own language when you offer it, and can switch at the top of the form. Buttons and error messages are translated for you, and you can write your
+            own text for the buttons.
           </DialogDescription>
         </DialogHeader>
 
@@ -116,68 +132,80 @@ export function LanguagesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <div className="flex flex-wrap gap-2" role="group" aria-label="Translations">
               {languages.others.map((l) => {
                 const left = missing(l).length
+                const share = needed ? Math.round(((needed - left) / needed) * 100) : 100
                 return (
                   <button
                     key={l}
                     type="button"
                     aria-pressed={l === current}
                     onClick={() => show(l, false)}
-                    className={cn("rounded-lg border px-3 py-1.5 text-start text-sm", l === current ? "border-primary bg-primary/5" : "hover:bg-muted")}
+                    className={cn(
+                      "flex min-w-40 flex-col gap-1.5 rounded-lg border px-3 py-2 text-start text-sm max-sm:flex-1",
+                      l === current ? "border-primary bg-primary/5" : "hover:bg-muted",
+                    )}
                   >
-                    <span className="font-medium">{LANGUAGE_NAMES[l].english}</span>
-                    <span className="ms-2 text-xs text-muted-foreground tabular-nums">{left === 0 ? "Complete" : `${left} left`}</span>
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium">{LANGUAGE_NAMES[l].english}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{left === 0 ? "Complete" : `${left} left`}</span>
+                    </span>
+                    <Progress value={share} aria-label={`${LANGUAGE_NAMES[l].english}: ${share}% translated`} className="h-1.5" />
                   </button>
                 )
               })}
             </div>
-            <div className="flex items-center justify-between gap-3 border-t pt-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">
+              <InputGroup className="w-full sm:w-64">
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search texts" aria-label="Search texts" />
+              </InputGroup>
               <Label className="font-normal">
                 <Switch checked={onlyMissing} onCheckedChange={(on) => show(current, on)} />
                 Only what&apos;s missing
               </Label>
               {!readOnly && (
-                <Button variant="ghost" size="sm" onClick={() => store.getState().apply((d) => removeLanguage(d, current))}>
+                <Button variant="ghost" size="sm" className="ml-auto" onClick={() => store.getState().apply((d) => removeLanguage(d, current))}>
                   <Trash2Icon data-icon="inline-start" /> Remove {LANGUAGE_NAMES[current].english}
                 </Button>
               )}
             </div>
             <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-              {groups.map((g) => {
-                const texts = onlyMissing ? g.texts.filter((t) => missingKeys.has(t.key)) : g.texts
-                if (texts.length === 0) return null
-                return (
-                  <section key={g.id} aria-label={g.name} className="mb-6">
-                    <h3 className="mb-2 text-sm font-semibold">{g.name}</h3>
-                    <ul className="flex flex-col gap-3">
-                      {texts.map((t) => (
-                        <li key={t.key} className="grid gap-1.5 [contain-intrinsic-size:auto_64px] [content-visibility:auto] sm:grid-cols-2 sm:gap-4">
-                          <div className="min-w-0">
-                            <p className="text-xs text-muted-foreground">{t.what}</p>
-                            <p className="text-sm break-words whitespace-pre-line">{t.text}</p>
-                            {pipedIds(t.text).length > 0 && (
-                              <p className="text-xs text-muted-foreground">
-                                Reads: {plainLabel(def, t.text)}. Keep the {"{{…}}"} part as it is.
-                              </p>
-                            )}
-                          </div>
-                          <Textarea
-                            aria-label={`${LANGUAGE_NAMES[current].english}: ${t.text}`}
-                            lang={current}
-                            dir={directionOf(current)}
-                            rows={t.text.length > 80 || t.text.includes("\n") ? 3 : 1}
-                            className="min-h-9"
-                            maxLength={5000}
-                            disabled={readOnly}
-                            value={translations[current]?.[t.key] ?? ""}
-                            onChange={(e) => store.getState().apply((d) => setText(d, current, t.key, e.target.value), { coalesceKey: `i18n.${current}.${t.key}` })}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )
-              })}
-              {onlyMissing && missingKeys.size === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Everything is translated.</p>}
+              {shown.map((g) => (
+                <section key={g.id} aria-label={g.name} className="mb-6">
+                  <h3 className="mb-2 text-sm font-semibold">{g.name}</h3>
+                  <ul className="flex flex-col gap-3">
+                    {g.texts.map((t) => (
+                      <li key={t.key} className="grid gap-1.5 [contain-intrinsic-size:auto_64px] [content-visibility:auto] sm:grid-cols-2 sm:gap-4">
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">{t.what}</p>
+                          <p className="text-sm break-words whitespace-pre-line">{t.builtIn ? original?.[t.builtIn] : t.text}</p>
+                          {pipedIds(t.text).length > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Reads: {plainLabel(def, t.text)}. Keep the {"{{…}}"} part as it is.
+                            </p>
+                          )}
+                        </div>
+                        <Textarea
+                          aria-label={`${LANGUAGE_NAMES[current].english}: ${t.text || t.what}`}
+                          placeholder={t.builtIn && builtIn?.[t.builtIn]}
+                          lang={current}
+                          dir={directionOf(current)}
+                          rows={t.text.length > 80 || t.text.includes("\n") ? 3 : 1}
+                          className="min-h-9"
+                          maxLength={t.key.endsWith("Label") && t.key.startsWith("settings.") ? 40 : 5000}
+                          disabled={readOnly}
+                          value={translations[current]?.[t.key] ?? ""}
+                          onChange={(e) => store.getState().apply((d) => setText(d, current, t.key, e.target.value), { coalesceKey: `i18n.${current}.${t.key}` })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {shown.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">{query ? `No text matches “${search.trim()}”.` : "Everything is translated."}</p>
+              )}
             </div>
           </>
         )}

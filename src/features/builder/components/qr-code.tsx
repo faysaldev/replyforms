@@ -17,23 +17,34 @@ function save(href: string, name: string) {
 
 /** The link as a QR code. Made in the browser: the link goes to no third party. */
 export function QrCode({ link, name }: { link: string; name: string }) {
-  const [code, setCode] = useState<{ link: string; svg: string } | null>(null)
-  const file = name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "form"
+  const [code, setCode] = useState<{ link: string; svg: string | null } | null>(null)
+  const file =
+    name
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase() || "form"
 
   useEffect(() => {
     let current = true
-    void import("qrcode").then(({ default: QR }) => QR.toString(link, { ...OPTIONS, type: "svg" })).then((svg) => current && setCode({ link, svg }))
+    void import("qrcode")
+      .then(({ default: QR }) => QR.toString(link, { ...OPTIONS, type: "svg" }))
+      .then(
+        (svg) => current && setCode({ link, svg }),
+        () => current && setCode({ link, svg: null }), // more than a QR code can hold
+      )
     return () => {
       current = false
     }
   }, [link])
 
-  const ready = code?.link === link ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(code.svg)}` : null
+  const ready = code?.link === link && code.svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(code.svg)}` : null
   const png = async () => {
     const { default: QR } = await import("qrcode")
     save(await QR.toDataURL(link, { ...OPTIONS, width: 1200 }), `${file}-qr.png`)
   }
 
+  if (code?.link === link && !code.svg)
+    return <p className="text-sm text-muted-foreground">This link is too long for a QR code. Fill in fewer answers, or share the link itself.</p>
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
       {ready ? (

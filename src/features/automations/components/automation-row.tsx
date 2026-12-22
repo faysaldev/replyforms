@@ -75,7 +75,7 @@ export function AutomationRow({ automation: a, sentence, onEdit }: { automation:
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {editor ? (
-            <button type="button" className="text-left underline-offset-4 hover:underline" onClick={onEdit}>
+            <button type="button" className="text-left underline-offset-4 max-md:py-2 hover:underline" onClick={onEdit}>
               {a.name}
             </button>
           ) : (

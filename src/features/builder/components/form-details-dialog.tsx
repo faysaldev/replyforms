@@ -17,6 +17,7 @@ import { ApprovalTab } from "@/features/approvals/components/approval-tab"
 import { useUpdateFormMeta, useUpdateFormSettings } from "@/features/forms/api"
 import { FORM_TYPES } from "@/features/forms/types"
 import en from "@/features/i18n/messages/en"
+import { useMessages } from "@/features/i18n/use-messages"
 import { isRedirectUrl } from "@/features/logic/validate"
 import { handleFormError } from "@/lib/forms"
 import { PaymentTab } from "@/features/payments/components/payment-tab"
@@ -38,6 +39,8 @@ const detailsSchema = z.object({
 
 const settingsSchema = z.object({
   submitLabel: z.string().trim().max(40),
+  nextLabel: z.string().trim().max(40),
+  backLabel: z.string().trim().max(40),
   thankYouTitle: z.string().trim().max(200),
   thankYouMessage: z.string().trim().max(2000),
   redirectUrl: z
@@ -119,11 +122,14 @@ function ResponsesTab({ onDirty }: TabProps) {
   const update = useUpdateFormSettings(form.id)
   const def = useBuilder((st) => st.def)
   const tokens = textTokens(def, { atEnd: true })
+  const buttons = useMessages(def.languages.default)
   const s = form.settings
   const settings = useForm({
     resolver: zodResolver(settingsSchema),
     values: {
       submitLabel: s.submitLabel ?? "",
+      nextLabel: s.nextLabel ?? "",
+      backLabel: s.backLabel ?? "",
       thankYouTitle: s.thankYouTitle ?? "",
       thankYouMessage: s.thankYouMessage ?? "",
       redirectUrl: s.redirectUrl ?? "",
@@ -143,6 +149,8 @@ function ResponsesTab({ onDirty }: TabProps) {
           {
             ...s,
             submitLabel: opt(v.submitLabel),
+            nextLabel: opt(v.nextLabel),
+            backLabel: opt(v.backLabel),
             thankYouTitle: opt(v.thankYouTitle),
             thankYouMessage: opt(v.thankYouMessage),
             redirectUrl: opt(v.redirectUrl),
@@ -151,14 +159,18 @@ function ResponsesTab({ onDirty }: TabProps) {
           },
           {
             onSuccess: () => (settings.reset(v), toast.success("Settings saved. They apply to the live form right away.")),
-            onError: (e) => handleFormError(e, settings.setError, ["submitLabel", "thankYouTitle", "thankYouMessage", "redirectUrl"]),
+            onError: (e) => handleFormError(e, settings.setError, ["submitLabel", "nextLabel", "backLabel", "thankYouTitle", "thankYouMessage", "redirectUrl"]),
           },
         ),
       )}
     >
       <fieldset disabled={readOnly}>
         <FieldGroup>
-          <TextField control={settings.control} name="submitLabel" label="Submit button text" placeholder="Submit" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <TextField control={settings.control} name="submitLabel" label="Submit button" placeholder={buttons?.submit} />
+            <TextField control={settings.control} name="nextLabel" label="Next button" placeholder={buttons?.next} />
+            <TextField control={settings.control} name="backLabel" label="Back button" placeholder={buttons?.back} />
+          </div>
           <Controller
             control={settings.control}
             name="thankYouTitle"

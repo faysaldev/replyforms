@@ -1,6 +1,6 @@
 "use client"
 
-import { BookmarkPlusIcon, MoreHorizontalIcon, SquareKanbanIcon, TableIcon, Trash2Icon, PencilIcon, SaveIcon } from "lucide-react"
+import { BookmarkPlusIcon, LockIcon, MoreHorizontalIcon, SquareKanbanIcon, TableIcon, Trash2Icon, PencilIcon, SaveIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { SubmitButton } from "@/components/app/submit-button"
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { cn } from "@/lib/utils"
@@ -18,13 +20,13 @@ import { sameView, type ResponseFilterState } from "../use-response-filters"
 const onError = (e: unknown) => toast.error(errorMessage(e))
 const PLAIN = { layout: "table", filters: { status: "complete" } } as const
 
-/** Saved combinations of filters and layout, shared by everyone in the workspace. */
+/** Saved combinations of filters and layout: for the whole team, or only for whoever made them. */
 export function ViewsBar({ formId, state }: { formId: string; state: ResponseFilterState }) {
   const { can } = useWorkspace()
   const views = useSavedViews(formId).data ?? []
   const save = useSaveView(formId)
   const remove = useDeleteView(formId)
-  const [naming, setNaming] = useState<{ id?: string; name: string } | null>(null)
+  const [naming, setNaming] = useState<{ id?: string; name: string; shared: boolean } | null>(null)
 
   const shown = { filters: { ...state.filters, from: undefined, to: undefined }, layout: state.layout }
   const active = state.preset === "all" ? views.find((v) => sameView(v, shown)) : undefined
@@ -39,11 +41,11 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
     // Renaming keeps what the view shows; a new view saves what is on screen.
     const existing = views.find((v) => v.id === naming.id)
     save.mutate(
-      { id: naming.id, name: naming.name.trim(), layout: existing?.layout ?? shown.layout, filters: existing?.filters ?? shown.filters },
-      { onSuccess: () => (setNaming(null), toast.success(naming.id ? "View renamed" : "View saved for your team")), onError },
+      { id: naming.id, name: naming.name.trim(), shared: naming.shared, layout: existing?.layout ?? shown.layout, filters: existing?.filters ?? shown.filters },
+      { onSuccess: () => (setNaming(null), toast.success(naming.id ? "View changed" : naming.shared ? "View saved for your team" : "View saved, only for you")), onError },
     )
   }
-  const update = (v: SavedView) => save.mutate({ id: v.id, name: v.name, ...shown }, { onSuccess: () => toast.success(`“${v.name}” now shows this`), onError })
+  const update = (v: SavedView) => save.mutate({ id: v.id, name: v.name, shared: v.shared, ...shown }, { onSuccess: () => toast.success(`“${v.name}” now shows this`), onError })
 
   return (
     <nav aria-label="Saved views" className="flex flex-wrap items-center gap-1.5">
@@ -64,11 +66,12 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
               <TableIcon className="size-3.5 text-muted-foreground" aria-hidden />
             )}
             <span className="max-w-40 truncate">{v.name}</span>
+            {!v.shared && <LockIcon className="size-3 text-muted-foreground" aria-label="Only you see it" />}
           </button>
           {editable && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={cn(chip(active?.id === v.id), "rounded-l-none border-l-0 px-1")} aria-label={`Options for ${v.name}`}>
+                <button type="button" className={cn(chip(active?.id === v.id), "rounded-l-none border-l-0 px-1 max-md:px-2.5")} aria-label={`Options for ${v.name}`}>
                   <MoreHorizontalIcon className="size-3.5" />
                 </button>
               </DropdownMenuTrigger>
@@ -78,8 +81,8 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
                     <SaveIcon /> Replace with what&apos;s on screen
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onSelect={() => setNaming({ id: v.id, name: v.name })}>
-                  <PencilIcon /> Rename
+                <DropdownMenuItem onSelect={() => setNaming({ id: v.id, name: v.name, shared: v.shared })}>
+                  <PencilIcon /> {v.mine ? "Rename or share" : "Rename"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
@@ -93,7 +96,7 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
         </span>
       ))}
       {editable && !active && !plain && (
-        <Button variant="ghost" size="sm" onClick={() => setNaming({ name: "" })}>
+        <Button variant="ghost" size="sm" onClick={() => setNaming({ name: "", shared: true })}>
           <BookmarkPlusIcon data-icon="inline-start" /> Save this view
         </Button>
       )}
@@ -101,15 +104,13 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
       <Dialog open={naming !== null} onOpenChange={(o) => !o && setNaming(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{naming?.id ? "Rename view" : "Save this view"}</DialogTitle>
+            <DialogTitle>{naming?.id ? "Change view" : "Save this view"}</DialogTitle>
             <DialogDescription>
-              {naming?.id
-                ? "Everyone in the workspace sees the new name."
-                : `Everyone in the workspace can open it. ${state.preset === "all" ? "“Me” means whoever is looking." : "The date range isn't saved."}`}
+              {naming?.id ? "What it shows stays the same." : state.preset === "all" ? "“Me” means whoever is looking." : "The date range isn't saved."}
             </DialogDescription>
           </DialogHeader>
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault()
               submit()
@@ -123,7 +124,16 @@ export function ViewsBar({ formId, state }: { formId: string; state: ResponseFil
               value={naming?.name ?? ""}
               onChange={(e) => setNaming((n) => n && { ...n, name: e.target.value })}
             />
-            <SubmitButton pending={save.isPending} disabled={!naming?.name.trim()}>
+            {(!naming?.id || views.find((v) => v.id === naming.id)?.mine) && (
+              <Label className="items-start justify-between gap-4 font-normal">
+                <span className="flex flex-col gap-1">
+                  <span className="font-medium">Share with the team</span>
+                  <span className="leading-snug text-muted-foreground">{naming?.shared ? "Everyone who can see the responses can open this view." : "Only you see this view."}</span>
+                </span>
+                <Switch checked={naming?.shared ?? true} onCheckedChange={(shared) => setNaming((n) => n && { ...n, shared })} />
+              </Label>
+            )}
+            <SubmitButton className="self-end" pending={save.isPending} disabled={!naming?.name.trim()}>
               Save
             </SubmitButton>
           </form>

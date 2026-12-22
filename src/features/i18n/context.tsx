@@ -40,6 +40,9 @@ function load(language: Exclude<Language, "en">): Promise<Messages> {
   return promise
 }
 
+/** The built-in texts of one language, outside a form. */
+export const messagesOf = (language: Language): Promise<Messages> => (language === "en" ? Promise.resolve(en) : load(language))
+
 /** Downloads the texts of these languages now, for a form that has to work without internet. */
 export const preloadLanguages = (languages: Language[]) => Promise.all(languages.map((l) => (l === "en" ? undefined : load(l))))
 

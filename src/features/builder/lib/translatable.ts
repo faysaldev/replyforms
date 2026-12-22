@@ -7,6 +7,8 @@ export interface TranslatableText {
   text: string
   /** What it is, for the person translating. */
   what: string
+  /** Has a built-in translation, so nothing is missing without one of your own. */
+  builtIn?: "submit" | "next" | "back"
 }
 export interface TextGroup {
   id: string
@@ -14,7 +16,7 @@ export interface TextGroup {
   texts: TranslatableText[]
 }
 
-/** Every text respondents can see, in the order they meet it. Built-in buttons and errors translate themselves. */
+/** Every text respondents can see, in the order they meet it. Hints and errors translate themselves, and so do buttons until you write your own. */
 export function translatableTexts(form: Pick<Form, "title" | "description" | "settings">, def: FormDefinition): TextGroup[] {
   const present = (list: (Omit<TranslatableText, "text"> & { text: string | null | undefined })[]) => list.filter((t): t is TranslatableText => Boolean(t.text?.trim()))
   const s = form.settings
@@ -25,7 +27,6 @@ export function translatableTexts(form: Pick<Form, "title" | "description" | "se
       texts: present([
         { key: "form.title", what: "Title", text: form.title },
         { key: "form.description", what: "Description", text: form.description },
-        { key: "settings.submitLabel", what: "Submit button", text: s.submitLabel },
       ]),
     },
   ]
@@ -54,6 +55,16 @@ export function translatableTexts(form: Pick<Form, "title" | "description" | "se
       )
     }
     groups.push({ id: page.id, name: page.title || `Page ${p + 1}`, texts })
+  })
+  const buttons = [
+    { name: "submit", what: "Button on the last page", text: s.submitLabel },
+    { name: "next", what: "Button to the next page", text: s.nextLabel },
+    { name: "back", what: "Button to the page before", text: s.backLabel },
+  ] as const
+  groups.push({
+    id: "buttons",
+    name: "Buttons",
+    texts: buttons.map(({ name, what, text }) => (text?.trim() ? { key: `settings.${name}Label`, what, text } : { key: `settings.${name}Label`, what, text: "", builtIn: name })),
   })
   groups.push({
     id: "end",

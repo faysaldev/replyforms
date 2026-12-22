@@ -110,7 +110,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
             {...listeners}
             aria-label={`Drag to reorder ${label || meta.label}`}
             onClick={(e) => e.stopPropagation()}
-            className="absolute top-4 left-2 cursor-grab rounded p-0.5 text-muted-foreground/50 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing"
+            className="absolute top-4 left-2 cursor-grab touch-none rounded p-0.5 pointer-coarse:top-2 pointer-coarse:left-0 pointer-coarse:p-2.5 pointer-coarse:opacity-100 text-muted-foreground/50 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 hover:text-foreground focus-visible:opacity-100 active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-4" />
           </button>

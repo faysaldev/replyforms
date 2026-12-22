@@ -48,7 +48,11 @@ export function TemplatesView() {
   const [deleting, setDeleting] = useState<TemplateSummary | null>(null)
   const canUse = can("EDITOR")
 
+  const [category, setCategory] = useState<string | null>(null)
   const categories = Map.groupBy(templates.data ?? [], (t) => t.category)
+  // A search may leave the chosen category empty: it stays chosen, so clearing the search brings it back.
+  const shown = [...categories].filter(([name]) => !category || name === category)
+  const chips = [null, ...new Set([...(category ? [category] : []), ...categories.keys()])].sort((a, b) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
   const use = (t: TemplateSummary) =>
     create.mutate(
       { templateId: t.id },
@@ -73,6 +77,24 @@ export function TemplatesView() {
         )}
       </InputGroup>
 
+      {chips.length > 2 && (
+        <div role="group" aria-label="Category" className="-mt-2 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap">
+          {chips.map((name) => (
+            <Button
+              key={name ?? ""}
+              variant={category === name ? "default" : "outline"}
+              size="sm"
+              className="shrink-0 rounded-full"
+              aria-pressed={category === name}
+              onClick={() => setCategory(name)}
+            >
+              {name ?? "All"}
+              <span className="text-xs tabular-nums opacity-70">{name ? (categories.get(name)?.length ?? 0) : (templates.data?.length ?? 0)}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+
       {templates.isPending ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading templates">
           {Array.from({ length: 6 }, (_, i) => (
@@ -81,13 +103,20 @@ export function TemplatesView() {
         </div>
       ) : templates.isError ? (
         <p className="py-10 text-center text-sm text-destructive">{errorMessage(templates.error)}</p>
-      ) : categories.size === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-16 text-center">
           <LayoutTemplateIcon className="size-8 text-muted-foreground" />
-          <p className="font-medium">No templates match “{q}”</p>
+          <p className="font-medium">
+            No templates match “{q}”{category && ` in ${category}`}
+          </p>
+          {category && categories.size > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setCategory(null)}>
+              Search in all categories
+            </Button>
+          )}
         </div>
       ) : (
-        [...categories].map(([category, list]) => (
+        shown.map(([category, list]) => (
           <section key={category} aria-label={category}>
             <h2 className="mb-3 text-sm font-semibold">{category}</h2>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

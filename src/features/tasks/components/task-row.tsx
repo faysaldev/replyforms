@@ -21,7 +21,7 @@ export function TaskRow({ task: t, linked, onEdit }: { task: Task; linked?: bool
   const done = tick.isPending ? tick.variables.done : t.doneAt !== null
   const overdue = !done && t.dueAt !== null && new Date(t.dueAt) < new Date()
   const { icon: Icon, label } = taskTypeOf(t.type)
-  const link = "underline-offset-4 hover:underline"
+  const link = "underline-offset-4 hover:underline max-md:py-1.5"
 
   return (
     <li className="flex items-start gap-3 px-4 py-3">
@@ -34,7 +34,7 @@ export function TaskRow({ task: t, linked, onEdit }: { task: Task; linked?: bool
       />
       <div className="min-w-0 flex-1">
         {can("REVIEWER") ? (
-          <button type="button" onClick={onEdit} className={cn("text-left text-sm font-medium break-words", link, done && "text-muted-foreground line-through")}>
+          <button type="button" onClick={onEdit} className={cn("text-left text-sm font-medium break-words max-md:pb-1.5", link, done && "text-muted-foreground line-through")}>
             {t.title}
           </button>
         ) : (

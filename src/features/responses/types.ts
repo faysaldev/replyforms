@@ -11,6 +11,10 @@ export type StatusFilter = ResponseFilters["status"]
 export type Stage = Submission["stage"]
 export type Layout = SavedView["layout"]
 
+/** How the server names responses whose visitors came straight to the form. */
+export const DIRECT = "(direct)"
+export const sourceLabel = (source: string | null) => (!source || source === DIRECT ? "Direct" : source)
+
 /** Where the team is with a response, in order: the columns of the board. */
 export const STAGES: { id: Stage; label: string; dot: string }[] = [
   { id: "new", label: "New", dot: "bg-sky-500" },

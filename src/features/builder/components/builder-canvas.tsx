@@ -142,7 +142,7 @@ function PageSection({ page, index, total }: { page: FormPage; index: number; to
               onFocus={focusPage}
               onBlur={(e) => store.getState().apply((d) => renamePage(d, page.id, e.target.value.trim()))}
               className={cn(
-                "field-sizing-content max-w-48 min-w-16 rounded bg-transparent text-center text-xs font-medium text-muted-foreground outline-none placeholder:text-muted-foreground focus:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+                "field-sizing-content max-w-48 min-w-16 rounded bg-transparent max-md:py-1.5 text-center text-xs font-medium text-muted-foreground outline-none placeholder:text-muted-foreground focus:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
                 current && "text-primary placeholder:text-primary",
               )}
             />

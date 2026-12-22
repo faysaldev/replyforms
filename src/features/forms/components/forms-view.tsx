@@ -128,7 +128,7 @@ export function FormsView() {
               rows.map((form) => (
                 <TableRow key={form.id} className="group">
                   <TableCell className="w-full max-w-0 pl-4 sm:w-auto sm:max-w-none">
-                    <Link href={workspacePath(workspace.slug, `/forms/${form.id}/edit`)} className="block truncate font-medium underline-offset-4 hover:underline">
+                    <Link href={workspacePath(workspace.slug, `/forms/${form.id}/edit`)} className="block truncate font-medium max-md:pt-2 underline-offset-4 hover:underline">
                       {form.title}
                     </Link>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">

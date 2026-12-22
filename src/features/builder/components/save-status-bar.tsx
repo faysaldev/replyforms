@@ -98,12 +98,17 @@ export function SaveStatusBar({ onOpenPalette }: { onOpenPalette?: () => void })
         )
       default:
         return dirty ? (
-          <span className="text-muted-foreground">Form not saved yet</span>
+          <>
+            <span className="size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />
+            <span>Unsaved changes</span>
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => void flush()}>
+              Save now
+            </Button>
+          </>
         ) : (
           <>
             <CheckIcon className="size-4 shrink-0 text-emerald-600" />
-            <span className="max-sm:hidden">Form saved</span>
-            <span className="sm:hidden">Saved</span>
+            <span>All changes saved</span>
           </>
         )
     }
@@ -136,9 +141,6 @@ export function SaveStatusBar({ onOpenPalette }: { onOpenPalette?: () => void })
             Redo <Kbd>⇧⌘Z</Kbd>
           </TooltipContent>
         </Tooltip>
-        <Button size="sm" disabled={!dirty || save.status === "saving" || save.status === "conflict"} onClick={() => void flush()}>
-          Save<span className="max-sm:sr-only"> changes</span>
-        </Button>
         {onOpenPalette && (
           <Button variant="outline" size="sm" onClick={onOpenPalette}>
             <PlusIcon data-icon="inline-start" /> Add field

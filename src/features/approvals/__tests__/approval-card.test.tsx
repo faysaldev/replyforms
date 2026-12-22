@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 import type { Approval } from "../api"
-import { ApprovalCard } from "../components/approval-card"
+import { ApprovalCard, ApprovalDetails } from "../components/approval-card"
 
 vi.mock("@/features/workspaces/context", () => ({ useWorkspace: () => ({ can: () => true }) }))
 vi.mock("../api", () => ({ useApprovalActions: () => ({ decide: {}, cancel: {}, remind: {} }) }))
@@ -16,7 +16,7 @@ const approval: Approval = {
   submissionId: "s1",
   canOpen: false,
   respondent: "Alice",
-  answers: Array.from({ length: 6 }, (_, i) => ({ label: `Question ${i + 1}`, value: `Answer ${i + 1}` })),
+  answers: Array.from({ length: 8 }, (_, i) => ({ label: `Question ${i + 1}`, value: `Answer ${i + 1}` })),
   total: "$250.00",
   steps: [{ name: "Manager", rule: "any" }],
   step: 0,
@@ -28,12 +28,12 @@ const approval: Approval = {
 }
 
 it("shows what is decided on: a few answers and the total, the rest on request", async () => {
-  render(<ApprovalCard approval={approval} heading="Alice" />)
+  render(<ApprovalDetails approval={approval} answers />)
   expect(screen.getByText("$250.00")).toBeTruthy()
-  expect(screen.getByText("Answer 4")).toBeTruthy()
-  expect(screen.queryByText("Answer 5")).toBeNull()
-  await userEvent.click(screen.getByRole("button", { name: "Show all 6 answers" }))
   expect(screen.getByText("Answer 6")).toBeTruthy()
+  expect(screen.queryByText("Answer 7")).toBeNull()
+  await userEvent.click(screen.getByRole("button", { name: "Show all 8 answers" }))
+  expect(screen.getByText("Answer 8")).toBeTruthy()
   // Reminding and stopping need the form.
   expect(screen.queryByRole("button", { name: "Remind" })).toBeNull()
   cleanup()

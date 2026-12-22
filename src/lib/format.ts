@@ -22,5 +22,13 @@ export function formatRelative(iso: string) {
   return relFmt.format(Math.round(seconds / 60), "minute")
 }
 
+/** "Today", "Yesterday", then the date. */
+export function formatDay(iso: string) {
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const day = new Date(iso)
+  const ago = Math.round((start(new Date()) - start(day)) / 86_400_000)
+  return ago === 0 ? "Today" : ago === 1 ? "Yesterday" : dateFmt.format(day)
+}
+
 const dateTimeFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
 export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso))

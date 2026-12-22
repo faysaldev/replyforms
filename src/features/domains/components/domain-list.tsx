@@ -1,6 +1,6 @@
 "use client"
 
-import { RefreshCwIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -16,27 +16,107 @@ import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
 import { formatRelative } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { isReady, useDomainActions, useDomains, type Domain } from "../api"
 
-function Records({ domain }: { domain: Domain }) {
+type DnsRecord = Domain["records"][number]
+
+/** What to type at the DNS provider: most add the domain by themselves. */
+const shortName = (name: string, zone: string | null) => (zone && name === zone ? "@" : zone && name.endsWith(`.${zone}`) ? name.slice(0, -zone.length - 1) : name)
+const isAddress = (value: string) => /^[\d.]+$|:/.test(value)
+
+/** What is wrong with a record that was looked for and not found, and how to fix it. */
+export function problemWith(r: DnsRecord, zone: string | null): string | null {
+  const seen = r.seen.join(", ")
+  switch (r.problem) {
+    case "wrong_name":
+      return `The record is there, but under the name ${seen}. Change its name to “${shortName(r.name, zone)}”${zone ? `: your DNS provider adds .${zone} by itself` : ""}.`
+    case "wrong_value":
+      return r.type === "CNAME" && r.seen.every(isAddress)
+        ? `${r.name} leads to an address (${seen}) and not to the value below. Remove the A or AAAA record with this name. With Cloudflare, set the record to “DNS only” (grey cloud).`
+        : `A ${r.type} record is there, but with another value: ${seen}. Replace it with the value below.`
+    case "missing":
+      return "Not found yet. If you added it just now, wait a little: it can take up to an hour."
+    default:
+      return null
+  }
+}
+
+function RecordStep({ record: r, zone, checked }: { record: DnsRecord; zone: string | null; checked: boolean }) {
+  const problem = checked ? problemWith(r, zone) : null
+  const short = shortName(r.name, zone)
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3 text-sm">
-      <p>Add these records where you manage {domain.host} (its DNS settings). It can take an hour until they are seen.</p>
-      <ul className="flex flex-col gap-3">
-        {domain.records.map((r) => (
-          <li key={r.type} className="grid grid-cols-[4rem_1fr] items-center gap-x-3 gap-y-1">
-            <span className="text-xs text-muted-foreground">Type</span>
-            <span className="flex items-center gap-2 font-medium">
-              {r.type} <Badge variant={r.found ? "secondary" : "outline"}>{r.found ? "Found" : "Not found yet"}</Badge>
-            </span>
-            <span className="text-xs text-muted-foreground">Name</span>
-            <CopyValue value={r.name} label={`${r.type} name`} />
-            <span className="text-xs text-muted-foreground">Value</span>
-            <CopyValue value={r.value} label={`${r.type} value`} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <p className="flex flex-wrap items-center gap-2 font-medium">
+        Add a {r.type} record
+        {r.found ? (
+          <Badge variant="secondary">Found</Badge>
+        ) : (
+          problem && <Badge variant={r.problem === "missing" ? "outline" : "destructive"}>{r.problem === "missing" ? "Not found yet" : "Needs a change"}</Badge>
+        )}
+      </p>
+      <p className="text-muted-foreground">{r.type === "TXT" ? "It proves that the domain is yours." : "It sends visitors of this address to your forms."}</p>
+      {!r.found && (
+        <>
+          {problem && <p className={r.problem === "missing" ? undefined : "text-destructive"}>{problem}</p>}
+          <dl className="mt-1 grid grid-cols-[3.5rem_1fr] items-center gap-x-3 gap-y-1">
+            <dt className="text-muted-foreground">Name</dt>
+            <dd>
+              <CopyValue value={short} label={`${r.type} name`} />
+            </dd>
+            <dt className="text-muted-foreground">Value</dt>
+            <dd>
+              <CopyValue value={r.value} label={`${r.type} value`} />
+            </dd>
+          </dl>
+          {short !== r.name && <p className="text-xs text-muted-foreground">If your provider asks for the full name: {r.name}</p>}
+        </>
+      )}
+    </>
+  )
+}
+
+/** What to do, in order, with the state of each record. */
+function Steps({ domain: d }: { domain: Domain }) {
+  const steps: { id: string; done: boolean; body: ReactNode }[] = [
+    {
+      id: "open",
+      done: d.records.some((r) => r.found),
+      body: (
+        <>
+          <p className="font-medium">Open the DNS settings of {d.zone ?? d.host}</p>
+          <p className="text-muted-foreground">You find them where the domain was bought, or where its website is managed. Look for “DNS” or “DNS records”.</p>
+        </>
+      ),
+    },
+    ...d.records.map((r) => ({ id: r.type, done: r.found, body: <RecordStep record={r} zone={d.zone} checked={d.checkedAt !== null} /> })),
+    {
+      id: "check",
+      done: false,
+      body: (
+        <>
+          <p className="font-medium">Press “Check now”</p>
+          <p className="text-muted-foreground">You can close this page in the meantime and check again later.</p>
+        </>
+      ),
+    },
+  ]
+  return (
+    <ol className="flex flex-col gap-4 rounded-lg bg-muted/40 p-3 text-sm sm:p-4">
+      {steps.map((s, i) => (
+        <li key={s.id} className="flex gap-3">
+          <span
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-medium tabular-nums",
+              s.done && "border-transparent bg-emerald-600 text-white",
+            )}
+          >
+            {s.done ? <CheckIcon className="size-3.5" aria-label="Done" /> : i + 1}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">{s.body}</div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -71,7 +151,7 @@ function DomainRow({ domain: d, children }: { domain: Domain; children?: ReactNo
           </span>
         )}
       </div>
-      {!ready && <Records domain={d} />}
+      {!ready && <Steps domain={d} />}
       {children}
       {d.checkedAt && !ready && <p className="text-xs text-muted-foreground">Last checked {formatRelative(d.checkedAt)}</p>}
       <ConfirmDialog

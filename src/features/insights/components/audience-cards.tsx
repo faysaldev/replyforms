@@ -24,9 +24,7 @@ function Bars({ bars }: { bars: Bar[] }) {
       {bars.map((b) => (
         <li key={b.id} className="flex flex-col gap-1">
           <span className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="truncate" title={b.label}>
-              {b.label}
-            </span>
+            <span className="min-w-0 break-words">{b.label}</span>
             <span className="shrink-0 text-muted-foreground tabular-nums">{b.text}</span>
           </span>
           <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>

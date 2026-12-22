@@ -4,8 +4,8 @@ import { XIcon } from "lucide-react"
 import { FilterSelect } from "@/components/app/filter-select"
 import { Button } from "@/components/ui/button"
 import { useWorkspace } from "@/features/workspaces/context"
-import { useResponseTags } from "../review"
-import { STAGES } from "../types"
+import { useResponseSources, useResponseTags } from "../review"
+import { DIRECT, sourceLabel, STAGES } from "../types"
 import { DATE_PRESETS, type ResponseFilterState } from "../use-response-filters"
 import { personName, usePeople } from "./assignee"
 
@@ -13,11 +13,17 @@ export function ResponseFilters({ formId, state }: { formId: string; state: Resp
   const { user } = useWorkspace()
   const people = usePeople()
   const tags = useResponseTags(formId).data ?? []
+  const sources = useResponseSources(formId).data ?? []
   const { filters, preset, layout, setParams } = state
   // A tag from a link or saved view stays selectable after its last response lost it.
   const tagOptions = [
     ...tags.map(({ tag, count }) => ({ id: tag, label: `${tag} (${count.toLocaleString("en")})` })),
     ...(filters.tag && !tags.some((t) => t.tag === filters.tag) ? [{ id: filters.tag, label: filters.tag }] : []),
+  ]
+  const sourceOptions = [
+    ...sources.map(({ source, count }) => ({ id: source, label: `${sourceLabel(source)} (${count.toLocaleString("en")})` })),
+    { id: DIRECT, label: sourceLabel(DIRECT) },
+    ...(filters.source && filters.source !== DIRECT && !sources.some((s) => s.source === filters.source) ? [{ id: filters.source, label: sourceLabel(filters.source) }] : []),
   ]
 
   return (
@@ -43,6 +49,9 @@ export function ResponseFilters({ formId, state }: { formId: string; state: Resp
         ]}
         onChange={(assignee) => setParams({ assignee })}
       />
+      {(sources.length > 0 || filters.source) && (
+        <FilterSelect label="Came from" any="Any source" value={filters.source} options={sourceOptions} onChange={(source) => setParams({ source })} />
+      )}
       {state.narrowed && (
         <Button variant="ghost" size="sm" onClick={state.clear}>
           <XIcon data-icon="inline-start" /> Clear filters

@@ -98,12 +98,13 @@ function EmbedPicker({ slug, title, origin }: { slug: string; title: string; ori
 const ANY = "any"
 
 /** Fills in answers and shows the link that carries them. */
-function PrefilledLink({ link, def }: { link: string; def: FormDefinition }) {
+function PrefilledLink({ link, def, name, live }: { link: string; def: FormDefinition; name: string; live: boolean }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const [language, setLanguage] = useState(ANY)
   const fields = linkFields(def)
   const offered = [def.languages.default, ...def.languages.others]
   const set = (id: string, value: string) => setValues((v) => ({ ...v, [id]: value }))
+  const filled = prefilledLink(link, def, values, language === ANY ? undefined : language)
   if (fields.length === 0 && offered.length === 1) {
     return <p className="text-sm text-muted-foreground">This form has no questions that can be filled in from the link yet. Text, number, date, choice and rating questions can.</p>
   }
@@ -151,13 +152,31 @@ function PrefilledLink({ link, def }: { link: string; def: FormDefinition }) {
                   </SelectContent>
                 </Select>
               ) : (
-                <Input id={`link-${f.id}`} value={values[f.id] ?? ""} onChange={(e) => set(f.id, e.target.value)} placeholder={f.options ? "Separate choices with commas" : undefined} />
+                <Input
+                  id={`link-${f.id}`}
+                  value={values[f.id] ?? ""}
+                  onChange={(e) => set(f.id, e.target.value)}
+                  placeholder={f.options ? "Separate choices with commas" : undefined}
+                />
               )}
             </div>
           )
         })}
       </div>
-      <CopyField value={prefilledLink(link, def, values, language === ANY ? undefined : language)} label="Prefilled link" multiline />
+      <CopyField value={filled} label="Prefilled link" multiline />
+      {live && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button variant="outline" size="sm" asChild>
+            <a href={filled} target="_blank" rel="noreferrer">
+              <ExternalLinkIcon data-icon="inline-start" /> Open to test
+            </a>
+          </Button>
+          <p className="text-sm text-muted-foreground">This is the live form: a test you submit counts as a response.</p>
+        </div>
+      )}
+      <section aria-label="QR code of the prefilled link" className="border-t pt-4">
+        <QrCode link={filled} name={`${name} prefilled`} />
+      </section>
     </div>
   )
 }
@@ -179,7 +198,9 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Share “{form.title}”</DialogTitle>
-          <DialogDescription>{form.hasPassword ? "Anyone with the link and the password can respond." : "Anyone with the link can respond."} Embeds stay in sync with what you publish.</DialogDescription>
+          <DialogDescription>
+            {form.hasPassword ? "Anyone with the link and the password can respond." : "Anyone with the link can respond."} Embeds stay in sync with what you publish.
+          </DialogDescription>
         </DialogHeader>
         {!live && (
           <Alert>
@@ -207,7 +228,8 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           </div>
         )}
         <Tabs defaultValue="link">
-          <TabsList>
+          {/* On a phone four names don't fit side by side. */}
+          <TabsList className="max-sm:grid max-sm:h-auto! max-sm:w-full max-sm:grid-cols-2 max-sm:*:h-10">
             <TabsTrigger value="link">Link</TabsTrigger>
             <TabsTrigger value="qr">QR code</TabsTrigger>
             <TabsTrigger value="prefill">Prefilled link</TabsTrigger>
@@ -225,7 +247,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             <QrCode link={link} name={form.title} />
           </TabsContent>
           <TabsContent value="prefill" className="mt-4">
-            <PrefilledLink link={link} def={def} />
+            <PrefilledLink link={link} def={def} name={form.title} live={live} />
           </TabsContent>
           <TabsContent value="embed" className="mt-4">
             <EmbedPicker slug={form.slug} title={form.title} origin={origin} />

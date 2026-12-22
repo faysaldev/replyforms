@@ -80,7 +80,7 @@ export function WorkspaceAutomationsView() {
         [...groups].map(([formId, automations]) => (
           <section key={formId} aria-labelledby={`form-${formId}`} className="flex flex-col gap-3">
             <h2 id={`form-${formId}`} className="text-sm font-semibold">
-              <Link href={path(formId)} className="underline-offset-4 hover:underline">
+              <Link href={path(formId)} className="inline-block max-md:py-1.5 underline-offset-4 hover:underline">
                 {automations[0]!.formTitle}
               </Link>
             </h2>
