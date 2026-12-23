@@ -22,6 +22,20 @@ export interface TaskAbout {
   submissionId?: string
 }
 
+const QUICK_DATES = [
+  { label: "Today", days: 0, hour: 17 },
+  { label: "Tomorrow", days: 1, hour: 9 },
+  { label: "In a week", days: 7, hour: 9 },
+]
+/** For the date box, in this person's own time. Late in the day, "today" is the end of it. */
+function quickDate({ days, hour }: { days: number; hour: number }): string {
+  const at = new Date()
+  const late = days === 0 && at.getHours() >= hour
+  at.setDate(at.getDate() + days)
+  at.setHours(late ? 23 : hour, late ? 59 : 0, 0, 0)
+  return toLocalInput(at.toISOString())
+}
+
 function TaskForm({ task, about, onDone }: { task: Task | null; about?: TaskAbout; onDone: () => void }) {
   const { user, can } = useWorkspace()
   const save = useSaveTask()
@@ -95,6 +109,13 @@ function TaskForm({ task, about, onDone }: { task: Task | null; about?: TaskAbou
           <Field>
             <FieldLabel htmlFor="task-due">Due</FieldLabel>
             <Input id="task-due" type="datetime-local" className="h-8" value={due} onChange={(e) => setDue(e.target.value)} />
+            <div role="group" aria-label="Quick dates" className="flex flex-wrap gap-1">
+              {QUICK_DATES.map((q) => (
+                <button key={q.label} type="button" className="rounded-full border px-2 py-0.5 text-xs hover:bg-muted pointer-coarse:py-1.5" onClick={() => setDue(quickDate(q))}>
+                  {q.label}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field>
             <FieldLabel htmlFor="task-reminder">Remind by app and email</FieldLabel>

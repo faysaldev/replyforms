@@ -45,7 +45,7 @@ export function LogicDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             {tabs.map((t) => (
               <TabsTrigger key={t.id} value={t.id}>
                 {t.label}
-                {t.count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{t.count}</span>}
+                {t.count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{` ${t.count}`}</span>}
                 {t.attention && (
                   <span className="size-1.5 rounded-full bg-amber-500">
                     <span className="sr-only">(needs attention)</span>

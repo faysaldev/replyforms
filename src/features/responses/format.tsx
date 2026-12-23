@@ -4,10 +4,15 @@ import { DownloadIcon, StarIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { answerText as plainText, money } from "@/features/logic/answer-text"
+import { SCORE_IDS } from "@/features/logic/engine"
+import { pipe } from "@/features/logic/piping"
 import { SIGNATURE_FONT, SignatureImage } from "@/features/renderer/controls/signature"
 import { errorMessage } from "@/lib/api/errors"
 import { openFile } from "./api"
 import type { FileAnswer, ResponseColumn } from "./types"
+
+/** The column that says which thank-you screen a response got. */
+const ENDING_ID = "form_ending"
 
 const isFiles = (v: unknown): v is FileAnswer[] => Array.isArray(v) && v.length > 0 && v.every((f) => typeof f === "object" && f !== null && "fileId" in f)
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
@@ -18,6 +23,22 @@ const MB = 1024 * 1024
 export const fileSize = (b: number) => (b < MB ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / MB).toFixed(1)} MB`)
 
 const labelOf = (column: ResponseColumn, id: unknown) => column.options.find((o) => o.id === id)?.label ?? "(removed option)"
+
+/** The columns as one response reads them: its ending says what this respondent saw ("Thanks, Ann"). Copy of replyforms-server submissions.columns.ts. */
+export function columnsFor(columns: ResponseColumn[], answers: Record<string, unknown>): ResponseColumn[] {
+  const ending = answers[ENDING_ID]
+  const template = columns.find((c) => c.fieldId === ENDING_ID)?.options.find((o) => o.id === ending)?.template
+  if (!template) return columns
+  const own = pipe(template, (id) => {
+    if (id === "percent") return answers[SCORE_IDS.percent] === undefined ? "" : `${String(answers[SCORE_IDS.percent])}%`
+    const fieldId = id === "score" ? SCORE_IDS.score : id
+    const column = columns.find((c) => c.fieldId === fieldId)
+    if (!column) return ""
+    return column.sensitive ? `[${column.label}]` : answerText(column, answers[fieldId])
+  }).trim()
+  if (!own) return columns
+  return columns.map((c) => (c.fieldId === ENDING_ID ? { ...c, options: c.options.map((o) => (o.id === ending ? { ...o, label: own } : o)) } : c))
+}
 
 /** Plain-text answer (table cells, search highlights, print). Option ids become labels. */
 export function answerText(column: ResponseColumn, value: unknown): string {

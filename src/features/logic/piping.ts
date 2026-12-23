@@ -14,15 +14,47 @@ export function pipe(template: string, lookup: Lookup, encode: (value: string) =
   return template.replace(TOKEN, (_, id: string, fallback: string | undefined) => encode(lookup(id) || (fallback ?? "").trim()))
 }
 
+export interface TextToken {
+  id: string
+  /** Shown when the answer is empty. */
+  fallback: string
+  /** As written, e.g. {{name|there}}. */
+  raw: string
+}
+
+/** A text cut at its tokens, without empty pieces. */
+export function textParts(text: string): (string | TextToken)[] {
+  const parts: (string | TextToken)[] = []
+  let from = 0
+  for (const m of text.matchAll(TOKEN)) {
+    if (m.index > from) parts.push(text.slice(from, m.index))
+    parts.push({ id: m[1]!, fallback: (m[2] ?? "").trim(), raw: m[0] })
+    from = m.index + m[0].length
+  }
+  if (from < text.length) parts.push(text.slice(from))
+  return parts
+}
+
 /** Ids a text refers to. */
 export const pipedIds = (template: string | undefined) => (template?.includes("{{") ? [...template.matchAll(TOKEN)].map((m) => m[1]!) : [])
 
-const BUILT_IN = new Set(["form", "score", "percent"])
+const BUILT_IN = new Map([
+  ["form", "Form title"],
+  ["score", "Quiz score"],
+  ["percent", "Quiz score in %"],
+])
+
+/** What an inserted answer is called; null when its question is gone. */
+export function tokenName(def: Pick<FormDefinition, "fields" | "variables">, id: string): string | null {
+  const own = def.fields[id]?.label ?? def.variables?.find((v) => v.id === id)?.name
+  if (own === undefined) return BUILT_IN.get(id) ?? null
+  return plainLabel(def, own, 1).trim() || "Untitled question"
+}
 
 /** For places without answers (column headers, emails, editors): tokens become [Question text]. */
 export function plainLabel(def: Pick<FormDefinition, "fields" | "variables">, text: string, depth = 0): string {
   return pipe(text, (id) => {
-    if (BUILT_IN.has(id)) return `[${id}]`
+    if (BUILT_IN.has(id)) return `[${BUILT_IN.get(id)}]`
     const name = def.fields[id]?.label ?? def.variables?.find((v) => v.id === id)?.name
     return `[${name === undefined ? "…" : depth > 0 ? pipe(name, () => "…") : plainLabel(def, name, depth + 1).trim() || "Untitled question"}]`
   })

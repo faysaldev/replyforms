@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState, useTransition } from "react"
 import { FormCredit } from "@/components/app/logo"
+import { FIELD_REGISTRY, fieldTitle } from "@/features/builder/fields/registry"
 import type { FormDefinition, FormSettings, FormTheme, Language } from "@/features/forms/types"
 import { FormLanguage } from "@/features/i18n/context"
 import { LanguageSwitcher } from "@/features/i18n/language-switcher"
@@ -17,6 +18,13 @@ interface PreviewedForm {
   settings: FormSettings
 }
 
+/** While building, a question without a text yet still says which one it is. (Publishing asks for the text.) */
+function withNames(def: FormDefinition): FormDefinition {
+  const nameless = Object.values(def.fields).filter((f) => FIELD_REGISTRY[f.type].input && !f.label.trim())
+  if (nameless.length === 0) return def
+  return { ...def, fields: { ...def.fields, ...Object.fromEntries(nameless.map((f) => [f.id, { ...f, label: fieldTitle(f) }])) } }
+}
+
 /**
  * A form exactly as respondents get it (theme, languages, logic, endings, quiz), without
  * saving anything. `theme` is what applies in the end (see effectiveTheme).
@@ -27,7 +35,7 @@ export function FormPreview({ form, definition, theme, className }: { form: Prev
   const [, startTransition] = useTransition()
   const { languages } = definition
   const language = languages.others.includes(chosen) ? chosen : languages.default
-  const localized = useMemo(() => localizeDefinition(definition, language), [definition, language])
+  const localized = useMemo(() => withNames(localizeDefinition(definition, language)), [definition, language])
   const t = translator(definition, language)
 
   return (

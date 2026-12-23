@@ -16,23 +16,25 @@ import { useWorkspace } from "@/features/workspaces/context"
 import { useDebounced } from "@/hooks/use-debounced"
 import { errorMessage } from "@/lib/api/errors"
 import { formatDateTime } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { downloadAuditLog, useAuditLog, type AuditEntry, type AuditFilters } from "../api"
 import { AREAS, auditDetail, auditSentence } from "../describe"
 
-function Entry({ entry: e }: { entry: AuditEntry }) {
+/** One line: when, who did what. */
+export function AuditLine({ entry: e, className }: { entry: AuditEntry; className?: string }) {
   const { before, name, after } = auditSentence(e)
   const detail = auditDetail(e)
   return (
-    <li className="flex flex-col gap-x-4 gap-y-0.5 py-2.5 text-sm sm:flex-row">
+    <li className={cn("flex flex-col gap-x-4 gap-y-0.5 py-2.5 text-sm sm:flex-row", className)}>
       <time dateTime={e.createdAt} className="shrink-0 text-xs text-muted-foreground tabular-nums sm:w-40 sm:pt-0.5">
         {formatDateTime(e.createdAt)}
-      </time>
+      </time>{" "}
       <div className="min-w-0">
         <p className="break-words">
           <span className="font-medium">{e.actor?.name ?? "ReplyForms"}</span> {before}
           {name !== null && <span className="font-medium">{name}</span>}
           {after}
-        </p>
+        </p>{" "}
         {detail && <p className="text-xs break-words text-muted-foreground">{detail}</p>}
       </div>
     </li>
@@ -102,7 +104,7 @@ export function AuditSettings() {
         ) : (
           <ul className="divide-y">
             {rows.map((e) => (
-              <Entry key={e.id} entry={e} />
+              <AuditLine key={e.id} entry={e} />
             ))}
           </ul>
         )}

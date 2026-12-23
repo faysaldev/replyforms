@@ -59,7 +59,7 @@ export function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; o
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Create a workspace</DialogTitle>
-          <DialogDescription>Workspaces keep forms, responses and leads separate for each team or client.</DialogDescription>
+          <DialogDescription>Workspaces keep forms, responses and contacts separate for each team or client.</DialogDescription>
         </DialogHeader>
         <CreateWorkspaceForm onCreated={() => onOpenChange(false)} />
         <DialogFooter className="sm:justify-start">

@@ -5,6 +5,7 @@ const ar: Messages = {
   next: "التالي",
   back: "رجوع",
   progress: "التقدم",
+  pageOf: "الصفحة {n} من {total}",
   restored: "استعدنا الإجابات التي بدأتها سابقًا.",
   savedHere: "محفوظ على هذا الجهاز",
   exceptFiles: "(باستثناء الملفات)",

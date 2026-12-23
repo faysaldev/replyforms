@@ -20,8 +20,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   OWNER: "Full control, including billing and deleting the workspace",
   ADMIN: "Manage members, invites and workspace settings",
-  EDITOR: "Create and edit forms, manage responses and leads",
-  REVIEWER: "View and review submissions",
+  EDITOR: "Create and edit forms, manage responses and contacts",
+  REVIEWER: "Review responses, approve, and work on contacts and tasks",
   VIEWER: "Read-only access",
 }
 

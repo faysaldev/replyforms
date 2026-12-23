@@ -32,12 +32,12 @@ export function ApprovalItem({ approval: a, open, onOpenChange, selected, onSele
         {onSelect && <Checkbox aria-label={`Select ${who}`} checked={selected} onCheckedChange={(on) => onSelect(on === true)} />}
         <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 text-left text-sm outline-none focus-visible:bg-muted">
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{who}</span>
+            <span className="block truncate font-medium">{who}</span>{" "}
             <span className="block truncate text-xs text-muted-foreground">
               {a.form.title} · {formatRelative(a.finishedAt ?? a.createdAt)}
             </span>
-          </span>
-          {a.total && <span className="shrink-0 font-medium tabular-nums">{a.total}</span>}
+          </span>{" "}
+          {a.total && <span className="shrink-0 font-medium tabular-nums">{a.total}</span>}{" "}
           {!a.waitingForMe && <Badge variant={variant}>{label}</Badge>}
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden />
         </CollapsibleTrigger>

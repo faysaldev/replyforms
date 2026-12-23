@@ -2,7 +2,7 @@
 
 import { FileTextIcon, LockIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { PageHeader } from "@/components/app/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,13 +12,15 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { FolderBar } from "@/features/folders/components/folder-bar"
+import { useFolders } from "@/features/folders/api"
+import { FolderBar, NO_FOLDER } from "@/features/folders/components/folder-bar"
 import { useWorkspace } from "@/features/workspaces/context"
 import { useUrlParams, useUrlSearch } from "@/hooks/use-url-params"
 import { errorMessage } from "@/lib/api/errors"
 import { formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
 import { useForms, type ListStatus } from "../api"
+import { rememberFormsList } from "../list-address"
 import { CreateFormDialog } from "./create-form-dialog"
 import { FormActionsMenu } from "./form-actions-menu"
 import { StatusBadge } from "./status-badge"
@@ -40,6 +42,10 @@ export function FormsView() {
   const folder = params.get("folder") ?? undefined
   const [creating, setCreating] = useState(params.get("new") === "1")
 
+  const query = params.toString()
+  useEffect(() => rememberFormsList(workspace.slug, query), [workspace.slug, query])
+
+  const folders = useFolders()
   const forms = useForms(workspace.id, { status, q, folder })
   const rows = forms.data?.pages.flatMap((p) => p.forms) ?? []
 
@@ -48,10 +54,18 @@ export function FormsView() {
       <PageHeader
         title="Forms"
         description="Build forms, share them, and collect responses."
-        actions={can("EDITOR") && <CreateFormDialog open={creating} onOpenChange={(open) => {
+        actions={
+          can("EDITOR") && (
+            <CreateFormDialog
+              open={creating}
+              folder={folders.data?.find((f) => f.id === folder)}
+              onOpenChange={(open) => {
                 setCreating(open)
                 if (!open && params.has("new")) setParams({ new: null })
-              }} />}
+              }}
+            />
+          )
+        }
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -115,10 +129,18 @@ export function FormsView() {
                     <span className="inline-flex size-11 items-center justify-center rounded-xl border bg-muted/50">
                       <FileTextIcon className="size-5 text-muted-foreground" />
                     </span>
-                    <p className="font-medium">{q ? `No forms match “${q}”` : folder ? "No forms here" : status === "active" ? "No forms yet" : `No ${TABS.find((t) => t.value === status)?.label.toLowerCase()} forms`}</p>
-                    {!q && !folder && status === "active" && can("EDITOR") && (
+                    <p className="font-medium">
+                      {q
+                        ? `No forms match “${q}”`
+                        : folder
+                          ? "No forms here"
+                          : status === "active"
+                            ? "No forms yet"
+                            : `No ${TABS.find((t) => t.value === status)?.label.toLowerCase()} forms`}
+                    </p>
+                    {!q && folder !== NO_FOLDER && status === "active" && can("EDITOR") && (
                       <Button variant="outline" onClick={() => setCreating(true)}>
-                        Create your first form
+                        {folder ? "Create a form here" : "Create your first form"}
                       </Button>
                     )}
                   </div>
@@ -142,7 +164,7 @@ export function FormsView() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={form.status} />
+                      <StatusBadge status={form.status} />{" "}
                       {form.hasUnpublishedChanges && (
                         <Badge variant="outline" className="text-xs font-normal">
                           Unpublished changes

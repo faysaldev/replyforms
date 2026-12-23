@@ -5,6 +5,7 @@ const he: Messages = {
   next: "הבא",
   back: "חזרה",
   progress: "התקדמות",
+  pageOf: "עמוד {n} מתוך {total}",
   restored: "שחזרנו את התשובות שהתחלת קודם.",
   savedHere: "נשמר במכשיר הזה",
   exceptFiles: "(למעט קבצים)",

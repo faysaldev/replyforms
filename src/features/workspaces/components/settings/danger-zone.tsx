@@ -34,12 +34,11 @@ function Row({ title, description, action }: { title: string; description: strin
   )
 }
 
-export function DangerZone() {
-  const { workspace, user, can } = useWorkspace()
+/** The button and its question. Everyone may leave, so it is also on the account page. */
+export function LeaveWorkspace() {
+  const { workspace, user } = useWorkspace()
   const router = useRouter()
   const remove = useRemoveMember(workspace.id)
-  const del = useDeleteWorkspace(workspace.id)
-  const [confirmName, setConfirmName] = useState("")
 
   const leave = () =>
     remove.mutate(user.id, {
@@ -49,6 +48,36 @@ export function DangerZone() {
       },
       onError: (e) => toast.error(errorMessage(e)),
     })
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline">Leave</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave {workspace.name}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You&apos;ll lose access to its forms, responses and contacts. If you&apos;re the only owner, make someone else an owner first.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <Button variant="destructive" onClick={leave} disabled={remove.isPending}>
+            {remove.isPending && <Spinner data-icon="inline-start" />}
+            Leave workspace
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+export function DangerZone() {
+  const { workspace, can } = useWorkspace()
+  const router = useRouter()
+  const del = useDeleteWorkspace(workspace.id)
+  const [confirmName, setConfirmName] = useState("")
 
   const destroy = () =>
     del.mutate(undefined, {
@@ -66,36 +95,11 @@ export function DangerZone() {
         <CardDescription>These actions can&apos;t be undone.</CardDescription>
       </CardHeader>
       <CardContent className="divide-y">
-        <Row
-          title="Leave workspace"
-          description="You'll lose access until someone invites you again."
-          action={
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline">Leave</Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Leave {workspace.name}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    You&apos;ll lose access to its forms, responses and leads. If you&apos;re the only owner, make someone else an owner first.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <Button variant="destructive" onClick={leave} disabled={remove.isPending}>
-                    {remove.isPending && <Spinner data-icon="inline-start" />}
-                    Leave workspace
-                  </Button>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          }
-        />
+        <Row title="Leave workspace" description="You'll lose access until someone invites you again." action={<LeaveWorkspace />} />
         {can("OWNER") && (
           <Row
             title="Delete workspace"
-            description="Permanently deletes every form, response and lead in it, for all members."
+            description="Permanently deletes every form, response and contact in it, for all members."
             action={
               <AlertDialog onOpenChange={() => setConfirmName("")}>
                 <AlertDialogTrigger asChild>
@@ -104,9 +108,7 @@ export function DangerZone() {
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete {workspace.name}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This permanently deletes the workspace for all {workspace.memberCount} member(s). It can&apos;t be recovered.
-                    </AlertDialogDescription>
+                    <AlertDialogDescription>This permanently deletes the workspace for all {workspace.memberCount} member(s). It can&apos;t be recovered.</AlertDialogDescription>
                   </AlertDialogHeader>
                   <div className="grid gap-2">
                     <Label htmlFor="confirm-name">

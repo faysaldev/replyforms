@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { FieldBlock, FieldControl } from "@/features/builder/fields/field-control"
 import type { FormDefinition, FormField } from "@/features/forms/types"
-import { useI18n } from "@/features/i18n/context"
+import { fill, useI18n } from "@/features/i18n/context"
 import { computeLogic, isEmptyAnswer, nextPageIndex } from "@/features/logic/engine"
 import { pipe } from "@/features/logic/piping"
 import { ApiError, errorMessage } from "@/lib/api/errors"
@@ -235,6 +235,8 @@ export function FormRenderer({
   const progress = progressPercent(pageIndex + within, definition.pages.length, focused)
   const showProgress = definition.pages.length > 1 || (focused && (steps.length > 1 || history.length > 1))
   const isStart = history.length === 1
+  // Pages are named by their place in the whole form, so skipping one never changes the total.
+  const progressText = focused ? (progress > 0 ? `${progress}%` : null) : fill(m.pageOf, { n: pageIndex + 1, total: definition.pages.length })
 
   const scrollTop = () => top.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() })
   const back = () => {
@@ -361,8 +363,9 @@ export function FormRenderer({
         {description && (!focused || isStart) && <p className="rf-description break-words whitespace-pre-line text-muted-foreground">{pipe(description, lookup)}</p>}
         {showProgress && (
           <div className="flex items-center gap-3 pt-2">
-            <Progress value={progress} className="h-1.5" aria-label={m.progress} />
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{progress}%</span>
+            {/* A sliver from the start: an empty bar looks broken. */}
+            <Progress value={Math.max(progress, 4)} className="h-1.5" aria-label={m.progress} aria-valuetext={progressText ?? `${progress}%`} />
+            {progressText && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{progressText}</span>}
           </div>
         )}
       </div>

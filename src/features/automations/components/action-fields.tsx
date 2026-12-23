@@ -4,7 +4,6 @@ import { useId, type ReactNode } from "react"
 import { TagInput } from "@/components/app/tag-input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TokenTextarea, textTokens } from "@/features/builder/components/token-input"
 import { fieldTitle } from "@/features/builder/fields/registry"
@@ -117,13 +116,15 @@ export function ActionFields({
           )}
           <Row label="Subject" error={errorAt("subject")}>
             {(id) => (
-              <Input
+              <TokenTextarea
                 id={id}
-                className="h-8"
+                singleLine
                 maxLength={200}
+                def={def}
+                tokens={safeTokens(def)}
                 value={a.subject}
                 aria-invalid={errorAt("subject") ? true : undefined}
-                onChange={(e) => onChange({ ...a, subject: e.target.value })}
+                onChange={(subject) => onChange({ ...a, subject })}
               />
             )}
           </Row>
@@ -211,8 +212,20 @@ export function ActionFields({
     case "task":
       return (
         <>
-          <Row label="What has to be done?" error={errorAt("title")} hint={<>{"{{form}}"} becomes the form&apos;s name.</>}>
-            {(id) => <Input id={id} className="h-8" maxLength={200} placeholder="e.g. Call back about {{form}}" value={a.title} aria-invalid={errorAt("title") ? true : undefined} onChange={(e) => onChange({ ...a, title: e.target.value })} />}
+          <Row label="What has to be done?" error={errorAt("title")}>
+            {(id) => (
+              <TokenTextarea
+                id={id}
+                singleLine
+                maxLength={200}
+                def={def}
+                tokens={safeTokens(def)}
+                placeholder="e.g. Call back"
+                value={a.title}
+                aria-invalid={errorAt("title") ? true : undefined}
+                onChange={(title) => onChange({ ...a, title })}
+              />
+            )}
           </Row>
           <div className="grid gap-3 sm:grid-cols-3">
             <Row label="Type">
@@ -262,9 +275,13 @@ export function ActionFields({
           <p className="text-sm text-muted-foreground">The contact the response belongs to. It is added by itself when an email question has “Save to contact as: Email”.</p>
           {errorAt("type") && <FieldError>{errorAt("type")}</FieldError>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Row label="Stage" error={errorAt("stage")}>{(id) => <LeadStageSelect id={id} keep="Leave as it is" value={a.stage} onChange={(stage) => onChange({ ...a, stage })} />}</Row>
+            <Row label="Stage" error={errorAt("stage")}>
+              {(id) => <LeadStageSelect id={id} keep="Leave as it is" value={a.stage} onChange={(stage) => onChange({ ...a, stage })} />}
+            </Row>
             <Row label="Owner" error={errorAt("userId")}>
-              {(id) => <PersonSelect id={id} people={people} value={a.userId ?? null} none="Leave as it is" onChange={(userId) => onChange({ ...a, userId: userId ?? undefined })} />}
+              {(id) => (
+                <PersonSelect id={id} people={people} value={a.userId ?? null} none="Leave as it is" onChange={(userId) => onChange({ ...a, userId: userId ?? undefined })} />
+              )}
             </Row>
           </div>
           <Row label="Tags" error={errorAt("tags")}>
@@ -275,7 +292,9 @@ export function ActionFields({
     case "approval":
       return (
         <>
-          <p className="text-sm text-muted-foreground">Starts the steps in the form&apos;s settings, under Approval. Turn off “Start with every new response” there, so only this automation starts them.</p>
+          <p className="text-sm text-muted-foreground">
+            Starts the steps in the form&apos;s settings, under Approval. Turn off “Start with every new response” there, so only this automation starts them.
+          </p>
           {errorAt("type") && <FieldError>{errorAt("type")}</FieldError>}
         </>
       )

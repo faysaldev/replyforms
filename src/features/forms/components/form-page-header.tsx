@@ -5,8 +5,8 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspace } from "@/features/workspaces/context"
-import { workspacePath } from "@/lib/navigation"
 import { useForm } from "../api"
+import { formsListPath } from "../list-address"
 import { FormTabs } from "./form-tabs"
 import { StatusBadge } from "./status-badge"
 
@@ -18,7 +18,7 @@ export function FormPageHeader({ formId }: { formId: string }) {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-2">
         <Button variant="ghost" size="icon-sm" asChild>
-          <Link href={workspacePath(workspace.slug, "/forms")} aria-label="Back to forms">
+          <Link href={formsListPath(workspace.slug, form.data?.folderId)} aria-label="Back to forms">
             <ArrowLeftIcon />
           </Link>
         </Button>

@@ -3,17 +3,19 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Building2Icon } from "lucide-react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { SubmitButton } from "@/components/app/submit-button"
 import { TextField } from "@/components/app/text-field"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FieldGroup } from "@/components/ui/field"
+import { useResetOnHide } from "@/hooks/use-reset-on-hide"
 import { ApiError } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
 import { authSwitchHref, safeNext } from "@/lib/navigation"
 import { useCompanySignIn } from "@/features/sso/api"
 import { useLogin } from "../api"
+import { enterApp } from "../session"
 import { loginSchema, type LoginValues } from "../schemas"
 import { AuthHeading } from "./auth-heading"
 import { GoogleButton } from "./google-button"
@@ -32,7 +34,6 @@ const OAUTH_ERRORS: Record<string, string> = {
 }
 
 export function LoginForm() {
-  const router = useRouter()
   const params = useSearchParams()
   const next = safeNext(params.get("next"))
   const oauthError = OAUTH_ERRORS[params.get("error") ?? ""]
@@ -59,9 +60,11 @@ export function LoginForm() {
     defaultValues: { email: params.get("email") ?? "", password: "" },
   })
 
+  useResetOnHide(() => form.reset())
+
   const onSubmit = form.handleSubmit((values) =>
     login.mutate(values, {
-      onSuccess: () => router.replace(next),
+      onSuccess: () => enterApp(next),
       onError: (error) => {
         if (error instanceof ApiError && error.status === 401) {
           form.setError("password", { message: "Incorrect email or password" })
@@ -100,7 +103,7 @@ export function LoginForm() {
               </Link>
             }
           />
-          <SubmitButton pending={login.isPending} className="w-full">
+          <SubmitButton pending={login.isPending || login.isSuccess} className="w-full">
             Sign in
           </SubmitButton>
           <SubmitButton type="button" variant="outline" className="w-full" pending={company.isPending} onClick={() => void companySignIn()}>

@@ -166,6 +166,8 @@ export function removePage(def: FormDefinition, pageId: string): FormDefinition 
 }
 
 export function renamePage(def: FormDefinition, pageId: string, title: string): FormDefinition {
+  // Leaving the box without typing is not an edit: nothing to save, undo or publish.
+  if ((def.pages.find((p) => p.id === pageId)?.title ?? "") === title) return def
   return { ...def, pages: def.pages.map((p) => (p.id === pageId ? { ...p, title: title || undefined } : p)) }
 }
 

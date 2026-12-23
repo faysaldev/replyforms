@@ -7,6 +7,7 @@ import { FormLanguage } from "@/features/i18n/context"
 import { LanguageSwitcher } from "@/features/i18n/language-switcher"
 import { AssetsUrlContext } from "@/features/renderer/assets"
 import type { PublicForm } from "@/lib/api/server"
+import { TEST_PARAM } from "../test-link"
 import { EmbedBridge, notifySubmitted } from "./embed-bridge"
 import { AlreadyResponded, ClosedForm, LockedForm } from "./form-screens"
 import { OfflineStatus } from "./offline-status"
@@ -111,7 +112,7 @@ export function LiveForm({ form: initial, language: initialLanguage, embedded = 
         <LanguageSwitcher languages={form.schema.languages} onChange={changeLanguage} />
         <OfflineStatus form={form} accessToken={accessToken} embedded={embedded} round={kept} />
         {screen()}
-        {form.open && <VisitTracking slug={form.slug} tracking={form.settings.tracking} ownDomain={ownDomain} />}
+        {form.open && !params.has(TEST_PARAM) && <VisitTracking slug={form.slug} tracking={form.settings.tracking} ownDomain={ownDomain} />}
       </FormLanguage>
     </AssetsUrlContext>
   )

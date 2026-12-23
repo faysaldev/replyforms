@@ -9,10 +9,16 @@ export type ListStatus = "active" | "draft" | "published" | "closed" | "archived
 
 const byForm = (formId: string) => ({ params: { path: { formId } } })
 
-/** After any change to one form: refresh lists in its workspace and seed the detail cache. */
+/** The lists of forms, and how many are in each folder. */
+function refreshLists(qc: QueryClient, workspaceId: string) {
+  void qc.invalidateQueries({ queryKey: queryKeys.forms(workspaceId) })
+  void qc.invalidateQueries({ queryKey: queryKeys.folders(workspaceId) })
+}
+
+/** After any change to one form: refresh what lists it and seed the detail cache. */
 function syncForm(qc: QueryClient, form: Form) {
   qc.setQueryData(queryKeys.form(form.id), form)
-  void qc.invalidateQueries({ queryKey: queryKeys.forms(form.workspaceId) })
+  refreshLists(qc, form.workspaceId)
 }
 
 export function useForms(workspaceId: string, filters: { status: ListStatus; q: string; folder?: string }) {
@@ -46,22 +52,31 @@ export function useForm(formId: string) {
 export function useCreateForm(workspaceId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { title?: string; type?: string | null; templateId?: string }) =>
+    mutationFn: (body: { title?: string; type?: string | null; templateId?: string; folderId?: string }) =>
       unwrap(api.POST("/workspaces/{workspaceId}/forms", { params: { path: { workspaceId } }, body })),
     onSuccess: ({ form }) => syncForm(qc, form),
   })
 }
 
+/** What every edit changes. A draft saved here meanwhile is newer than what the server compared. */
+const editOf = (form: Form, old: Form) => ({
+  updatedAt: form.updatedAt,
+  updatedBy: form.updatedBy,
+  hasUnpublishedChanges: form.hasUnpublishedChanges || (form.revision < old.revision && old.hasUnpublishedChanges),
+})
+
+/** Changes to one form that must reach the server in the order they were made: a title typed right before "Publish" is part of it. */
+const inOrder = (formId: string) => ({ id: `form:${formId}` })
+
 export function useUpdateFormMeta(formId: string) {
   const qc = useQueryClient()
   return useMutation({
+    scope: inOrder(formId),
     mutationFn: (body: { title?: string; description?: string | null; type?: string | null }) =>
       unwrap(api.PATCH("/forms/{formId}", { ...byForm(formId), body })),
     // Only take the metadata: the draft schema in the builder store is newer than the server's.
     onSuccess: ({ form }) => {
-      qc.setQueryData<Form>(queryKeys.form(formId), (old) =>
-        old ? { ...old, title: form.title, description: form.description, type: form.type, updatedAt: form.updatedAt, updatedBy: form.updatedBy } : form,
-      )
+      qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, title: form.title, description: form.description, type: form.type, ...editOf(form, old) } : form))
       void qc.invalidateQueries({ queryKey: queryKeys.forms(form.workspaceId) })
     },
   })
@@ -79,13 +94,22 @@ export function useUpdateFormSettings(formId: string) {
   })
 }
 
+/** Saves a design: live at once, or (`later`) kept until it or the form is published. A null draft drops it. */
 export function useUpdateFormTheme(formId: string) {
   const qc = useQueryClient()
+  const at = byForm(formId)
   return useMutation({
-    mutationFn: async (theme: Form["theme"]) => (await unwrap(api.PUT("/forms/{formId}/theme", { ...byForm(formId), body: theme }))).form,
-    onSuccess: (form) => qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, theme: form.theme, updatedAt: form.updatedAt, updatedBy: form.updatedBy } : form)),
+    scope: inOrder(formId),
+    mutationFn: async ({ theme, later }: { theme: Form["theme"]; later: boolean } | { theme: null; later: true }) => {
+      if (theme === null) return (await unwrap(api.DELETE("/forms/{formId}/theme/draft", at))).form
+      return (await unwrap(later ? api.PUT("/forms/{formId}/theme/draft", { ...at, body: theme }) : api.PUT("/forms/{formId}/theme", { ...at, body: theme }))).form
+    },
+    onSuccess: (form) => qc.setQueryData<Form>(queryKeys.form(formId), (old) => (old ? { ...old, theme: form.theme, draftTheme: form.draftTheme, ...editOf(form, old) } : form)),
   })
 }
+
+/** The live form's address for trying it: responses sent there are marked as tests. */
+export const useTestLink = (formId: string) => useMutation({ mutationFn: async () => (await unwrap(api.POST("/forms/{formId}/test-link", byForm(formId)))).url })
 
 /** Password respondents need to open the form; null removes it. */
 export function useUpdateFormPassword(formId: string) {
@@ -112,7 +136,7 @@ export function saveDraft(formId: string, schema: FormDefinition, baseRevision: 
   return unwrap(api.PATCH("/forms/{formId}/draft", { ...byForm(formId), body: { schema, baseRevision } }))
 }
 
-function useFormAction(path: "/forms/{formId}/publish" | "/forms/{formId}/unpublish" | "/forms/{formId}/archive" | "/forms/{formId}/unarchive") {
+function useFormAction(path: "/forms/{formId}/unpublish" | "/forms/{formId}/archive" | "/forms/{formId}/unarchive") {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (formId: string) => (await unwrap(api.POST(path, byForm(formId)))).form,
@@ -120,7 +144,18 @@ function useFormAction(path: "/forms/{formId}/publish" | "/forms/{formId}/unpubl
   })
 }
 
-export const usePublishForm = () => useFormAction("/forms/{formId}/publish")
+/** Publishing also adds a version to the history. */
+export function usePublishForm(formId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    scope: inOrder(formId),
+    mutationFn: async () => (await unwrap(api.POST("/forms/{formId}/publish", byForm(formId)))).form,
+    onSuccess: (form) => {
+      syncForm(qc, form)
+      void qc.invalidateQueries({ queryKey: queryKeys.formVersions(form.id) })
+    },
+  })
+}
 export const useUnpublishForm = () => useFormAction("/forms/{formId}/unpublish")
 export const useArchiveForm = () => useFormAction("/forms/{formId}/archive")
 export const useUnarchiveForm = () => useFormAction("/forms/{formId}/unarchive")
@@ -139,7 +174,7 @@ export function useDeleteForm(workspaceId: string) {
     mutationFn: (formId: string) => unwrap(api.DELETE("/forms/{formId}", byForm(formId))),
     onSuccess: (_data, formId) => {
       qc.removeQueries({ queryKey: queryKeys.form(formId) })
-      void qc.invalidateQueries({ queryKey: queryKeys.forms(workspaceId) })
+      refreshLists(qc, workspaceId)
     },
   })
 }
@@ -149,12 +184,14 @@ export function useFormVersions(formId: string, enabled: boolean) {
     queryKey: queryKeys.formVersions(formId),
     queryFn: async () => (await unwrap(api.GET("/forms/{formId}/versions", byForm(formId)))).versions,
     enabled,
+    staleTime: 0, // publishing adds one, here or in a teammate's window
   })
 }
 
 export function useRestoreVersion(formId: string) {
   const qc = useQueryClient()
   return useMutation({
+    scope: inOrder(formId),
     mutationFn: async (version: number) =>
       (await unwrap(api.POST("/forms/{formId}/versions/{version}/restore", { params: { path: { formId, version: String(version) } } }))).form,
     onSuccess: (form) => syncForm(qc, form),

@@ -4,9 +4,9 @@ import { BanIcon, CheckIcon, ChevronDownIcon, FileDownIcon, TagIcon, Trash2Icon,
 import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/app/confirm-dialog"
-import { TagInput } from "@/components/app/tag-input"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
@@ -15,6 +15,21 @@ import { STAGES, type StatusFilter, type Submission } from "../types"
 import { useResponseActions } from "../undo"
 import { PersonLabel, usePeople } from "./assignee"
 import { StageLabel } from "./stage"
+
+/** One click on a tag is enough. */
+function TagChoices({ title, tags, onPick }: { title: string; tags: string[]; onPick: (tag: string) => void }) {
+  if (tags.length === 0) return null
+  return (
+    <div role="group" aria-label={`${title} a tag`} className="flex flex-wrap items-center gap-1.5">
+      <span className="w-full text-xs text-muted-foreground">{title}</span>
+      {tags.map((t) => (
+        <Button key={t} type="button" size="xs" variant="outline" className="max-w-full rounded-full" aria-label={`${title} ${t}`} onClick={() => onPick(t)}>
+          <span className="truncate">{t}</span>
+        </Button>
+      ))}
+    </div>
+  )
+}
 
 /** What can be done with the ticked responses. */
 export function BulkBar({
@@ -36,7 +51,6 @@ export function BulkBar({
   const people = usePeople()
   const known = useResponseTags(formId).data?.map((t) => t.tag) ?? []
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [tags, setTags] = useState<string[]>([])
   const [tagsOpen, setTagsOpen] = useState(false)
 
   const n = selected.length
@@ -52,11 +66,12 @@ export function BulkBar({
       { ids, ...what },
       { onSuccess: ({ affected }) => toast.success(`${affected === 1 ? "1 response" : `${affected} responses`} ${done}`), onError: (e) => toast.error(errorMessage(e)) },
     )
-  const applyTags = (how: "addTags" | "removeTags") => {
-    if (tags.length) change({ [how]: tags }, how === "addTags" ? "tagged" : "changed")
-    setTags([])
+  const tag = (how: "addTags" | "removeTags", tags: string[]) => {
+    change({ [how]: tags }, how === "addTags" ? `tagged “${tags.join(", ")}”` : `no longer tagged “${tags.join(", ")}”`)
     setTagsOpen(false)
   }
+  const used = [...new Set(selected.flatMap((s) => s.tags))]
+  const offered = known.filter((t) => !selected.every((s) => s.tags.includes(t))).slice(0, 12)
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2 text-sm" role="region" aria-label="Bulk actions">
@@ -82,15 +97,21 @@ export function BulkBar({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start">
-          <TagInput label="Tags" value={tags} onChange={setTags} suggestions={known} />
-          <div className="flex gap-2">
-            <Button size="sm" className="flex-1" onClick={() => applyTags("addTags")}>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const tags = [...new Set(String(new FormData(e.currentTarget).get("tag") ?? "").split(",").map((t) => t.trim()).filter(Boolean))]
+              if (tags.length) tag("addTags", tags)
+            }}
+          >
+            <Input name="tag" aria-label="New tag" placeholder="New tag" maxLength={40} autoFocus autoComplete="off" className="h-8" />
+            <Button type="submit" size="sm">
               Add
             </Button>
-            <Button size="sm" variant="outline" className="flex-1" onClick={() => applyTags("removeTags")}>
-              Remove
-            </Button>
-          </div>
+          </form>
+          <TagChoices title="Add" tags={offered} onPick={(t) => tag("addTags", [t])} />
+          <TagChoices title="Remove" tags={used} onPick={(t) => tag("removeTags", [t])} />
         </PopoverContent>
       </Popover>
       <DropdownMenu>

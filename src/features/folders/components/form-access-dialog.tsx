@@ -46,6 +46,7 @@ function AccessForm({ formId, access, onSaved }: { formId: string; access: FormA
   const addId = useId()
   const [restricted, setRestricted] = useState(access.restricted)
   const [members, setMembers] = useState<{ user: Person; role: FormMemberRole }[]>(access.members)
+  const [newRole, setNewRole] = useState<FormMemberRole>("VIEWER")
   const readOnly = !access.canManage
   const others = people.filter((p) => !members.some((m) => m.user.id === p.id))
 
@@ -117,19 +118,22 @@ function AccessForm({ formId, access, onSaved }: { formId: string; access: FormA
       ) : (
         <>
           <Field>
-            <FieldLabel htmlFor={addId}>Add someone</FieldLabel>
-            <Select value="" onValueChange={(id) => setMembers([...members, { user: people.find((p) => p.id === id)!, role: "VIEWER" }])} disabled={others.length === 0}>
-              <SelectTrigger id={addId} className="w-full">
-                <SelectValue placeholder={others.length ? "Choose a person" : "Everyone is on the list"} />
-              </SelectTrigger>
-              <SelectContent>
-                {others.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    <PersonLabel person={p} />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FieldLabel htmlFor={addId}>Add someone as</FieldLabel>
+            <div className="flex gap-2">
+              <RoleSelect value={newRole} disabled={others.length === 0} label="Role of the person you add" onChange={setNewRole} />
+              <Select value="" onValueChange={(id) => setMembers([...members, { user: people.find((p) => p.id === id)!, role: newRole }])} disabled={others.length === 0}>
+                <SelectTrigger id={addId} size="sm" className="min-w-0 flex-1">
+                  <SelectValue placeholder={others.length ? "Choose a person" : "Everyone is on the list"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {others.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <PersonLabel person={p} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <FieldDescription>Someone new? Invite them to the workspace first.</FieldDescription>
           </Field>
           <SubmitButton pending={save.isPending}>Save access</SubmitButton>

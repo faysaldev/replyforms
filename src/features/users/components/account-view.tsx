@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { BadgeCheckIcon } from "lucide-react"
-import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -15,9 +14,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useLogout } from "@/features/auth/api"
+import { leaveApp } from "@/features/auth/session"
 import { newPassword } from "@/features/auth/schemas"
 import { NotificationPreferencesCard } from "@/features/notifications/components/preferences-card"
+import { LeaveWorkspace } from "@/features/workspaces/components/settings/danger-zone"
 import { useWorkspace } from "@/features/workspaces/context"
+import { ROLE_DESCRIPTION, ROLE_LABEL } from "@/features/workspaces/roles"
+import { useResetOnHide } from "@/hooks/use-reset-on-hide"
 import { errorMessage } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
 import { useChangePassword, useUpdateProfile } from "../api"
@@ -83,6 +86,7 @@ function PasswordCard() {
     resolver: zodResolver(passwordSchema),
     defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
   })
+  useResetOnHide(() => form.reset())
 
   return (
     <Card>
@@ -108,16 +112,12 @@ function PasswordCard() {
         <CardHeader>
           <CardTitle>{user.hasPassword ? "Change password" : "Set a password"}</CardTitle>
           <CardDescription>
-            {user.hasPassword
-              ? "Changing it signs you out on every other device."
-              : "You sign in with Google. Add a password to also sign in with your email."}
+            {user.hasPassword ? "Changing it signs you out on every other device." : "You sign in with Google. Add a password to also sign in with your email."}
           </CardDescription>
         </CardHeader>
         <CardContent className="py-6">
           <FieldGroup>
-            {user.hasPassword && (
-              <TextField control={form.control} name="currentPassword" label="Current password" type="password" autoComplete="current-password" />
-            )}
+            {user.hasPassword && <TextField control={form.control} name="currentPassword" label="Current password" type="password" autoComplete="current-password" />}
             <TextField control={form.control} name="newPassword" label="New password" type="password" autoComplete="new-password" description="At least 8 characters." />
             <TextField control={form.control} name="confirm" label="Confirm new password" type="password" autoComplete="new-password" />
           </FieldGroup>
@@ -130,9 +130,28 @@ function PasswordCard() {
   )
 }
 
+/** Admins find this in the workspace settings. */
+function WorkspaceCard() {
+  const { workspace, can } = useWorkspace()
+  if (can("ADMIN")) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{workspace.name}</CardTitle>
+        <CardDescription>
+          You are {workspace.role === "EDITOR" ? "an" : "a"} {ROLE_LABEL[workspace.role].toLowerCase()} here: {ROLE_DESCRIPTION[workspace.role].toLowerCase()}. An owner or admin
+          can change that.
+        </CardDescription>
+      </CardHeader>
+      <CardFooter className="justify-end border-t">
+        <LeaveWorkspace />
+      </CardFooter>
+    </Card>
+  )
+}
+
 function SessionsCard() {
   const logout = useLogout()
-  const router = useRouter()
   return (
     <Card>
       <CardHeader>
@@ -145,7 +164,7 @@ function SessionsCard() {
           disabled={logout.isPending}
           onClick={() =>
             logout.mutate("all", {
-              onSuccess: () => router.replace("/login"),
+              onSuccess: () => leaveApp(),
               onError: (e) => toast.error(errorMessage(e)),
             })
           }
@@ -164,6 +183,7 @@ export function AccountView() {
       <ProfileCard />
       <NotificationPreferencesCard />
       <PasswordCard />
+      <WorkspaceCard />
       <SessionsCard />
     </div>
   )

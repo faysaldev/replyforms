@@ -1,15 +1,16 @@
 import type { components } from "@/lib/api/schema"
 
 export type ResponseCounts = components["schemas"]["ResponseCounts"]
-type Status = "COMPLETE" | "PARTIAL" | "SPAM"
+type Status = "COMPLETE" | "PARTIAL" | "SPAM" | "TEST"
 
-const KEY = { COMPLETE: "complete", PARTIAL: "partial", SPAM: "spam" } as const
+const KEY = { COMPLETE: "complete", PARTIAL: "partial", SPAM: "spam", TEST: "test" } as const
 
-/** "3 responses, 1 unfinished, 2 spam" */
+/** "3 responses, 1 unfinished, 2 spam, 1 test" */
 export function describeCounts(c: ResponseCounts): string {
   const parts = [`${c.complete.toLocaleString()} ${c.complete === 1 ? "response" : "responses"}`]
   if (c.partial > 0) parts.push(`${c.partial.toLocaleString()} unfinished`)
   if (c.spam > 0) parts.push(`${c.spam.toLocaleString()} spam`)
+  if (c.test > 0) parts.push(`${c.test.toLocaleString()} test`)
   return parts.join(", ")
 }
 

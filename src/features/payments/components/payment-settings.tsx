@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/app/confirm-dialog"
 import { SubmitButton } from "@/components/app/submit-button"
+import { useReportUnsaved } from "@/components/app/unsaved-changes"
 import { TextField } from "@/components/app/text-field"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FieldGroup } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspace } from "@/features/workspaces/context"
+import { useResetOnHide } from "@/hooks/use-reset-on-hide"
 import { errorMessage } from "@/lib/api/errors"
 import { handleFormError } from "@/lib/forms"
 import { useConnectStripe, useDisconnectStripe, useStripe } from "../api"
@@ -26,6 +28,8 @@ export function PaymentSettings() {
   const [confirming, setConfirming] = useState(false)
   const form = useForm({ defaultValues: { secretKey: "" } })
   const c = stripe.data
+  useReportUnsaved(form.formState.isDirty)
+  useResetOnHide(() => form.reset())
 
   return (
     <Card>

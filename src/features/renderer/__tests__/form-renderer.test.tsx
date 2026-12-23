@@ -77,18 +77,21 @@ describe("FormRenderer", () => {
     expect(yes.getAttribute("aria-checked")).toBe("true")
   })
 
-  it("shows progress as a share of the whole form, also after a jump", async () => {
+  it("names the page someone is on, also after a jump, and fills the bar with the answers", async () => {
     const user = userEvent.setup()
     render(<FormRenderer title="T" definition={def} />)
-    expect(screen.getByText("0%")).toBeTruthy()
+    const filled = () => Number(screen.getByRole("progressbar").getAttribute("aria-valuenow"))
+    expect(screen.getByText("Page 1 of 3")).toBeTruthy()
+    expect(filled()).toBe(4) // never an empty bar
     await user.type(screen.getByLabelText(/Name/), "Ann")
-    expect(screen.getByText("11%")).toBeTruthy() // one of the three questions on the first of three pages
+    expect(filled()).toBe(11) // one of the three questions on the first of three pages
     await user.type(screen.getByLabelText(/Email/), "ann@example.com")
     await user.click(screen.getByText("No"))
-    expect(screen.getByText("33%")).toBeTruthy()
+    expect(filled()).toBe(33)
     await user.click(screen.getByRole("button", { name: "Next" }))
     await user.type(await screen.findByLabelText("Bye"), "x")
-    expect(screen.getByText("100%")).toBeTruthy()
+    expect(screen.getByText("Page 3 of 3")).toBeTruthy()
+    expect(filled()).toBe(100)
   })
 
   it("asks before clearing answers", async () => {

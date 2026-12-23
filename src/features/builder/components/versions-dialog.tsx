@@ -46,7 +46,7 @@ export function VersionsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Version history</DialogTitle>
-          <DialogDescription>Every publish saves a version. Restoring copies it into your draft; the live form changes only when you publish.</DialogDescription>
+          <DialogDescription>Every publish saves the questions, logic, title and description as a version. Restoring one copies it into your draft; the live form changes only when you publish. Design and settings stay as they are.</DialogDescription>
         </DialogHeader>
         <ol className="max-h-[50svh] divide-y overflow-y-auto">
           {versions.isPending &&
@@ -55,6 +55,14 @@ export function VersionsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 <Skeleton className="h-10" />
               </li>
             ))}
+          {versions.isError && (
+            <li role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
+              <span className="text-destructive">{errorMessage(versions.error)}</span>
+              <Button variant="outline" size="sm" onClick={() => void versions.refetch()}>
+                Try again
+              </Button>
+            </li>
+          )}
           {versions.data?.length === 0 && (
             <li className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
               <HistoryIcon className="size-5" />
@@ -82,7 +90,7 @@ export function VersionsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Restore version {v.version}?</AlertDialogTitle>
-                      <AlertDialogDescription>Your current draft will be replaced. You can still undo by restoring another version.</AlertDialogDescription>
+                      <AlertDialogDescription>The questions, logic, title and description of your draft are replaced by version {v.version}. {form.hasUnpublishedChanges ? "Your unpublished edits will be lost: publish them first if you may need them." : "What is live now stays in this list."}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>

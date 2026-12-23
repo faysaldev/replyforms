@@ -1,7 +1,7 @@
 "use client"
 
 import { LayoutTemplateIcon, SearchIcon, Trash2Icon } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/app/page-header"
@@ -53,9 +53,11 @@ export function TemplatesView() {
   // A search may leave the chosen category empty: it stays chosen, so clearing the search brings it back.
   const shown = [...categories].filter(([name]) => !category || name === category)
   const chips = [null, ...new Set([...(category ? [category] : []), ...categories.keys()])].sort((a, b) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)))
+  // Coming from an open folder: the new form goes in it.
+  const folderId = useSearchParams().get("folder") ?? undefined
   const use = (t: TemplateSummary) =>
     create.mutate(
-      { templateId: t.id },
+      { templateId: t.id, folderId },
       {
         onSuccess: ({ form }) => router.push(workspacePath(workspace.slug, `/forms/${form.id}/edit`)),
         onError: (e) => toast.error(errorMessage(e)),
@@ -89,7 +91,7 @@ export function TemplatesView() {
               onClick={() => setCategory(name)}
             >
               {name ?? "All"}
-              <span className="text-xs tabular-nums opacity-70">{name ? (categories.get(name)?.length ?? 0) : (templates.data?.length ?? 0)}</span>
+              <span className="text-xs tabular-nums opacity-70">{` ${name ? (categories.get(name)?.length ?? 0) : (templates.data?.length ?? 0)}`}</span>
             </Button>
           ))}
         </div>

@@ -2,20 +2,21 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { SubmitButton } from "@/components/app/submit-button"
 import { TextField } from "@/components/app/text-field"
 import { FieldGroup } from "@/components/ui/field"
+import { useResetOnHide } from "@/hooks/use-reset-on-hide"
 import { handleFormError } from "@/lib/forms"
 import { authSwitchHref, safeNext } from "@/lib/navigation"
 import { useRegister } from "../api"
+import { enterApp } from "../session"
 import { registerSchema, type RegisterValues } from "../schemas"
 import { AuthHeading } from "./auth-heading"
 import { GoogleButton } from "./google-button"
 
 export function RegisterForm() {
-  const router = useRouter()
   const params = useSearchParams()
   const next = safeNext(params.get("next"))
   const register = useRegister()
@@ -25,9 +26,11 @@ export function RegisterForm() {
     defaultValues: { name: "", email: params.get("email") ?? "", password: "" },
   })
 
+  useResetOnHide(() => form.reset())
+
   const onSubmit = form.handleSubmit((values) =>
     register.mutate(values, {
-      onSuccess: () => router.replace(next),
+      onSuccess: () => enterApp(next),
       onError: (error) => handleFormError(error, form.setError, ["name", "email", "password"]),
     }),
   )
@@ -48,7 +51,7 @@ export function RegisterForm() {
             autoComplete="new-password"
             description="At least 8 characters."
           />
-          <SubmitButton pending={register.isPending} className="w-full">
+          <SubmitButton pending={register.isPending || register.isSuccess} className="w-full">
             Create account
           </SubmitButton>
         </FieldGroup>

@@ -18,6 +18,7 @@ import { currentResumeToken, forgetResumeToken, takeResumeToken } from "../resum
 import { draftKeyOf, forgetDrafts } from "../drafts"
 import { goTo } from "../leave"
 import { createLocalUploader, deliver, forgetFiles, isTemporary, keepForLater, type SubmitBody } from "../offline"
+import { TEST_PARAM } from "../test-link"
 import { attemptIdFor, campaignTags, createProgressTracker, deviceId, endAttempt, sendEvent, trafficSource } from "../tracking"
 import { createUploader } from "../upload"
 import { trackResponse } from "../visit-tags"
@@ -58,6 +59,15 @@ function openedAt() {
 /** Answers that only exist for this visit: files and signatures are never stored unfinished, and a time isn't kept free. */
 const NOT_KEPT = new Set<FormField["type"]>(["file_upload", "signature", "appointment"])
 
+/** For the team only, so it isn't translated. */
+function TestNote({ payment }: { payment: boolean }) {
+  return (
+    <p role="status" className="mb-6 rounded-lg border border-dashed px-3 py-2 text-sm">
+      <strong className="font-medium">Test.</strong> What you send is marked as a test: it isn&apos;t counted and starts no emails or automations.{payment && " No payment is asked for."}
+    </p>
+  )
+}
+
 /** The live form: renderer + uploads + bot protection + saving + submit. Used by /f and /embed. */
 export function PublicFormView({ form, accessToken, language, onLanguage, onStopped, onSubmitted, onKept, onAgain }: PublicFormViewProps) {
   const { m } = useI18n()
@@ -66,7 +76,10 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const localized = useMemo(() => localizeDefinition(form.schema, language), [form.schema, language])
   const t = translator(form.schema, language)
   const path = { params: { path: { slug: form.slug } } }
-  const { offline, payment } = form.settings
+  /** Opened with a test link: nothing is counted or kept, and the response is marked as a test. */
+  const testToken = params.get(TEST_PARAM) || undefined
+  const { payment } = form.settings
+  const offline = form.settings.offline && !testToken
   const uploader = useMemo(() => (offline ? createLocalUploader : createUploader)(form.slug, accessToken), [offline, form.slug, accessToken])
   const slots = useMemo<SlotSource>(
     () => ({
@@ -86,13 +99,18 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const [onAnswer, setOnAnswer] = useState<((fieldId: string) => void) | undefined>(undefined)
   useEffect(() => {
     startedAt.current = openedAt()
+    if (testToken) return
     visitorId.current = attemptIdFor(form.slug)
     sendEvent(form.slug, visitorId.current, { type: "view" })
     const track = createProgressTracker(form.slug, visitorId.current, order)
     setOnAnswer(() => track)
-  }, [form.slug, order])
+  }, [form.slug, order, testToken])
 
-  const onPage = useCallback((pageId: string, ms: number) => sendEvent(form.slug, visitorId.current, { type: "page", pageId, ms }), [form.slug])
+  const onPage = useCallback((pageId: string, ms: number) => {
+      if (!testToken) sendEvent(form.slug, visitorId.current, { type: "page", pageId, ms })
+    },
+    [form.slug, testToken],
+  )
 
   const draftKey = draftKeyOf(form.slug, form.version)
   const storable = useCallback(
@@ -130,6 +148,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const onValuesChange = useCallback(
     (values: Record<string, unknown>) => {
       latest.current = values
+      if (testToken) return
       clearTimeout(timers.current.draft)
       timers.current.draft = setTimeout(() => saveDraft(values), 800)
       if (!form.settings.savePartials || !visitorId.current) return
@@ -145,7 +164,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
           .catch(() => undefined)
       }, 4000)
     },
-    [saveDraft, form.schema, form.settings.savePartials, form.slug, hidden, storable, accessToken],
+    [saveDraft, form.schema, form.settings.savePartials, form.slug, hidden, storable, accessToken, testToken],
   )
   const loadLocalDraft = () => {
     try {
@@ -159,6 +178,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   const [linkExpired, setLinkExpired] = useState(false)
   /** A "continue later" link brings its own answers; otherwise this browser's draft. */
   const loadDraft = async () => {
+    if (testToken) return null
     const token = takeResumeToken(form.slug)
     if (!token) return loadLocalDraft()
     try {
@@ -225,7 +245,8 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       utm: campaignTags(),
       visitorId: visitorId.current || undefined,
       deviceId: deviceId(),
-      resumeToken: currentResumeToken(form.slug),
+      resumeToken: testToken ? undefined : currentResumeToken(form.slug),
+      testToken,
       accessToken,
       emailToken,
       language,
@@ -272,10 +293,12 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       goTo(receipt.paymentUrl)
       throw new SubmitCancelled()
     }
-    clearDraft()
-    endAttempt(form.slug)
-    forgetResumeToken(form.slug)
-    const action = offline && !form.settings.onePerPerson && (
+    if (!testToken) {
+      clearDraft()
+      endAttempt(form.slug)
+      forgetResumeToken(form.slug)
+    }
+    const action = (testToken || (offline && !form.settings.onePerPerson)) && (
       <Button variant="outline" onClick={onAgain}>
         {m.another}
       </Button>
@@ -284,6 +307,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
       onKept()
       return { title: m.savedOffline, message: m.savedOfflineText, action }
     }
+    if (testToken) return { title: receipt.thankYouTitle, message: receipt.thankYouMessage, quiz: receipt.quiz, action, note: receipt.redirectUrl ? `Test sent. On the real form, people now go to ${receipt.redirectUrl}` : "Test sent." }
     onSubmitted?.()
     const counted = trackResponse(form.title)
     if (receipt.redirectUrl) {
@@ -298,6 +322,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
   return (
     <SlotsContext value={slots}>
       <UploadContext.Provider value={uploader}>
+        {testToken && <TestNote payment={payment !== null} />}
         {linkExpired && (
           <p role="status" className="mb-6 rounded-lg bg-muted px-3 py-2 text-sm">
             {m.linkExpired}
@@ -321,7 +346,7 @@ export function PublicFormView({ form, accessToken, language, onLanguage, onStop
           onValuesChange={onValuesChange}
           onSubmit={submit}
           hideActions={codeStep !== null}
-          afterActions={form.settings.allowResume && <SaveForLater suggestedEmail={typedEmail} onSave={saveForLater} />}
+          afterActions={form.settings.allowResume && !testToken && <SaveForLater suggestedEmail={typedEmail} onSave={saveForLater} />}
           beforeSubmit={
             <>
               {/* Honeypot: invisible to people and screen readers; bots fill every input. */}

@@ -392,7 +392,7 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
         )}
 
         {mappings.length > 0 && (
-          <Row label="Save to lead as" htmlFor={ids.lead} hint="Each submission becomes a lead with this value.">
+          <Row label="Save to contact as" htmlFor={ids.lead} hint="Every response then adds or updates a contact with this value.">
             <Select value={field.leadMapping ?? "none"} onValueChange={(m) => set({ leadMapping: m === "none" ? undefined : (m as LeadMapping) }, "leadMapping")} disabled={readOnly}>
               <SelectTrigger id={ids.lead} size="sm" className="w-full">
                 <SelectValue />
@@ -401,7 +401,7 @@ export function FieldInspector({ onClose }: { onClose?: () => void }) {
                 <SelectItem value="none">Don&apos;t save</SelectItem>
                 {mappings.map((m) => (
                   <SelectItem key={m} value={m}>
-                    Lead {LEAD_LABEL[m].toLowerCase()}
+                    {LEAD_LABEL[m]}
                   </SelectItem>
                 ))}
               </SelectContent>

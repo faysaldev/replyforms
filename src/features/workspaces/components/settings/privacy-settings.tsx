@@ -141,7 +141,7 @@ export function PrivacySettings() {
                 {found.matches.contact && (
                   <li className="px-3 py-2">
                     <Link className="underline-offset-4 hover:underline" href={workspacePath(workspace.slug, `/leads?q=${encodeURIComponent(found.email)}`)}>
-                      Contact in Leads
+                      Open their contact
                     </Link>
                   </li>
                 )}

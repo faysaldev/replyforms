@@ -223,7 +223,7 @@ export function Hero() {
                 </button>
               </div>
               <span className="sr-only" role="status">
-                {tabs[tab].label} demo. {playing && answer ? "Sunrise hike selected." : ""}
+                {`${tabs[tab].label} demo.${playing && answer ? " Sunrise hike selected." : ""}`}
               </span>
               <div className="rf-body">
                 {tab === 0 && (

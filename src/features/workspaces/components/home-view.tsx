@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApprovals } from "@/features/approvals/api"
+import { useAuditLog } from "@/features/audit/api"
+import { AuditLine } from "@/features/audit/components/audit-settings"
 import { useResendVerification } from "@/features/auth/api"
 import { useForms } from "@/features/forms/api"
 import { StatusBadge } from "@/features/forms/components/status-badge"
@@ -102,9 +104,9 @@ function Row({ href, title, detail, end }: { href: string; title: string; detail
     <li>
       <Link href={href} className="flex items-center gap-3 px-4 py-3 text-sm outline-none hover:bg-muted/50 focus-visible:bg-muted">
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{title}</span>
+          <span className="block truncate font-medium">{title}</span>{" "}
           <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-        </span>
+        </span>{" "}
         {end}
       </Link>
     </li>
@@ -123,8 +125,9 @@ export function HomeView() {
   const approvals = useApprovals("mine")
   const waiting = approvals.data?.pages[0]?.waitingForMe ?? 0
   const tasks = useTasks({ view: "open", assignee: "me" })
+  const activity = useAuditLog({}, can("ADMIN"))
   const [editing, setEditing] = useState<Task | null>(null)
-  const todo = { form: forms?.length === 0, team: workspace.memberCount === 1, profile: !user.name }
+  const todo = { form: forms?.length === 0, team: workspace.memberCount === 1 && can("ADMIN"), profile: !user.name }
   const firstName = user.name?.split(" ")[0]
 
   return (
@@ -178,7 +181,7 @@ export function HomeView() {
               <StartCard
                 icon={UserPlusIcon}
                 title="Invite your team"
-                description={can("ADMIN") ? "Add editors, reviewers and admins." : "Ask an admin to invite teammates."}
+                description="Add editors, reviewers and admins."
                 href={path("/settings?tab=members")}
               />
             )}
@@ -226,6 +229,15 @@ export function HomeView() {
             />
           ))}
         </Panel>
+        {can("ADMIN") && (
+          <div className="min-w-0 lg:col-span-2">
+            <Panel title="Recent activity" href={path("/settings?tab=audit")} query={activity} empty={activity.data?.pages[0]?.entries.length === 0 ? "What your team does shows up here." : null}>
+              {activity.data?.pages[0]?.entries.slice(0, ROWS).map((e) => (
+                <AuditLine key={e.id} entry={e} className="px-4" />
+              ))}
+            </Panel>
+          </div>
+        )}
       </div>
       <TaskDialog editing={editing} onClose={() => setEditing(null)} />
     </div>

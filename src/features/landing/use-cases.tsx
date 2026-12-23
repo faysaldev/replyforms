@@ -65,7 +65,7 @@ export function UseCases() {
               >
                 <Item size={22} />
                 <span>
-                  {label}
+                  {label}{" "}
                   {active === i && <small>{detail}</small>}
                 </span>
                 <ArrowRight size={20} />

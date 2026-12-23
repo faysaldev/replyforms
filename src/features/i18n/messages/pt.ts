@@ -5,6 +5,7 @@ const pt: Messages = {
   next: "Seguinte",
   back: "Voltar",
   progress: "Progresso",
+  pageOf: "Página {n} de {total}",
   restored: "Recuperámos as respostas que já tinha começado.",
   savedHere: "Guardado neste dispositivo",
   exceptFiles: "(exceto ficheiros)",

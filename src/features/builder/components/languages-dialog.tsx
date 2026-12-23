@@ -15,10 +15,11 @@ import type { FormDefinition, Language } from "@/features/forms/types"
 import { directionOf } from "@/features/i18n/context"
 import { LANGUAGES, LANGUAGE_NAMES } from "@/features/i18n/languages"
 import { useMessages } from "@/features/i18n/use-messages"
-import { pipedIds, plainLabel } from "@/features/logic/piping"
+import { pipedIds, plainLabel, tokenName } from "@/features/logic/piping"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { translatableTexts, type TranslatableText } from "../lib/translatable"
+import { TokenTextarea } from "./token-input"
 import { useBuilder, useBuilderStoreApi } from "../store"
 
 /** An empty translation is removed, so the original text shows instead. */
@@ -179,25 +180,34 @@ export function LanguagesDialog({ open, onOpenChange }: { open: boolean; onOpenC
                       <li key={t.key} className="grid gap-1.5 [contain-intrinsic-size:auto_64px] [content-visibility:auto] sm:grid-cols-2 sm:gap-4">
                         <div className="min-w-0">
                           <p className="text-xs text-muted-foreground">{t.what}</p>
-                          <p className="text-sm break-words whitespace-pre-line">{t.builtIn ? original?.[t.builtIn] : t.text}</p>
-                          {pipedIds(t.text).length > 0 && (
-                            <p className="text-xs text-muted-foreground">
-                              Reads: {plainLabel(def, t.text)}. Keep the {"{{…}}"} part as it is.
-                            </p>
-                          )}
+                          <p className="text-sm break-words whitespace-pre-line">{t.builtIn ? original?.[t.builtIn] : plainLabel(def, t.text)}</p>
                         </div>
-                        <Textarea
-                          aria-label={`${LANGUAGE_NAMES[current].english}: ${t.text || t.what}`}
-                          placeholder={t.builtIn && builtIn?.[t.builtIn]}
-                          lang={current}
-                          dir={directionOf(current)}
-                          rows={t.text.length > 80 || t.text.includes("\n") ? 3 : 1}
-                          className="min-h-9"
-                          maxLength={t.key.endsWith("Label") && t.key.startsWith("settings.") ? 40 : 5000}
-                          disabled={readOnly}
-                          value={translations[current]?.[t.key] ?? ""}
-                          onChange={(e) => store.getState().apply((d) => setText(d, current, t.key, e.target.value), { coalesceKey: `i18n.${current}.${t.key}` })}
-                        />
+                        {pipedIds(t.text).length > 0 ? (
+                          <TokenTextarea
+                            aria-label={`${LANGUAGE_NAMES[current].english}: ${plainLabel(def, t.text)}`}
+                            lang={current}
+                            dir={directionOf(current)}
+                            def={def}
+                            tokens={[...new Set(pipedIds(t.text))].map((id) => ({ id, label: tokenName(def, id) ?? "Removed question" }))}
+                            maxLength={5000}
+                            disabled={readOnly}
+                            value={translations[current]?.[t.key] ?? ""}
+                            onChange={(text) => store.getState().apply((d) => setText(d, current, t.key, text), { coalesceKey: `i18n.${current}.${t.key}` })}
+                          />
+                        ) : (
+                          <Textarea
+                            aria-label={`${LANGUAGE_NAMES[current].english}: ${t.text || t.what}`}
+                            placeholder={t.builtIn && builtIn?.[t.builtIn]}
+                            lang={current}
+                            dir={directionOf(current)}
+                            rows={t.text.length > 80 || t.text.includes("\n") ? 3 : 1}
+                            className="min-h-9"
+                            maxLength={t.key.endsWith("Label") && t.key.startsWith("settings.") ? 40 : 5000}
+                            disabled={readOnly}
+                            value={translations[current]?.[t.key] ?? ""}
+                            onChange={(e) => store.getState().apply((d) => setText(d, current, t.key, e.target.value), { coalesceKey: `i18n.${current}.${t.key}` })}
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>

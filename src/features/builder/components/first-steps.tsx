@@ -15,7 +15,8 @@ export function FirstSteps({ shared, onOpen }: { shared: boolean; onOpen: (step:
   const def = useBuilder((s) => s.def)
   // Read once: closing the checklist, or finishing it in an earlier visit, hides it.
   const [hidden, setHidden] = useState(isDismissed)
-  const designed = Boolean(form.theme.logoFileId) || form.theme.useBrandKit || form.theme.layout !== "classic" || !usesDefaultColors(form.theme)
+  const theme = form.draftTheme ?? form.theme
+  const designed = Boolean(theme.logoFileId) || theme.useBrandKit || theme.layout !== "classic" || !usesDefaultColors(theme)
   const steps = firstSteps(def, form, { designed, shared })
   const required = steps.filter((s) => !s.optional)
   const finished = required.every((s) => s.done)

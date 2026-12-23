@@ -49,7 +49,7 @@ export function PreviewDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           <div className={cn("mx-auto transition-[max-width]", device === "desktop" ? "max-w-none" : "max-w-[420px]")}>
             {/* Remount on edits so the preview never shows stale answers for changed fields. */}
             <SlotsContext value={slots}>
-              <FormPreview key={changeId} form={form} definition={def} theme={effectiveTheme(form.theme, workspace.brandKit)} className="min-h-full" />
+              <FormPreview key={changeId} form={form} definition={def} theme={effectiveTheme(form.draftTheme ?? form.theme, workspace.brandKit)} className="min-h-full" />
             </SlotsContext>
           </div>
         </div>

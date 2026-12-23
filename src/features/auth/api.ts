@@ -29,12 +29,14 @@ export function useRegister() {
   })
 }
 
+/**
+ * After it, go on with leaveApp(): the pages someone visited stay in memory until the next
+ * full page load, with whatever was on them.
+ */
 export function useLogout() {
-  const qc = useQueryClient()
   return useMutation({
     mutationFn: (scope: "this" | "all" = "this") =>
       unwrap(scope === "all" ? api.POST("/auth/logout-all") : api.POST("/auth/logout")),
-    onSettled: () => qc.clear(),
   })
 }
 

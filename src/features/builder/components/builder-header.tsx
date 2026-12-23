@@ -18,13 +18,14 @@ import {
   SettingsIcon,
   Share2Icon,
   TriangleAlertIcon,
+  UsersIcon,
   WorkflowIcon,
   SparklesIcon,
   type LucideIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -35,15 +36,16 @@ import { usePublishForm, useUnarchiveForm, useUnpublishForm } from "@/features/f
 import { FormActionsMenu } from "@/features/forms/components/form-actions-menu"
 import { FormTabs } from "@/features/forms/components/form-tabs"
 import { StatusBadge } from "@/features/forms/components/status-badge"
+import { formsListPath } from "@/features/forms/list-address"
 import { useWorkspace } from "@/features/workspaces/context"
 import { ApiError, errorMessage } from "@/lib/api/errors"
 import { formatDateTime, formatRelative } from "@/lib/format"
-import { workspacePath } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { estimateSeconds, formatDuration } from "../lib/estimate"
 import { logicIssues } from "@/features/logic/validate"
 import { scrollToElement } from "@/lib/motion"
+import { formProblems } from "../lib/issues"
 import { isDirty, useBuilder, useBuilderStoreApi } from "../store"
 
 /** A side panel that folds away. */
@@ -72,7 +74,7 @@ function Tool({ icon: Icon, label, count = 0, warning, onClick }: { icon: Lucide
     <Button variant="ghost" size="sm" title={label} onClick={onClick}>
       <Icon data-icon="inline-start" />
       <span className="sr-only @3xl/tools:not-sr-only">{label}</span>
-      {count > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{count}</span>}
+      {count > 0 && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{` ${count}`}</span>}
       {warning && <TriangleAlertIcon className="size-4 text-amber-600" aria-label={warning} />}
     </Button>
   )
@@ -83,7 +85,7 @@ function issuesByField(error: ApiError): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const d of error.details) {
     const [root, id] = d.path.split(".")
-    const key = root === "fields" && id ? id : root === "logic" && id ? `logic:${id}` : "form"
+    const key = root === "fields" && id ? id : root === "logic" && id ? `logic:${id}` : root === "pages" && id ? `page:${id}` : root === "fields" || root === "settings" ? root : "form"
     ;(out[key] ??= []).push(d.message)
   }
   return out
@@ -99,7 +101,9 @@ function usePendingChanges(): boolean {
 function PublishButton() {
   const { form, flush } = useBuilderContext()
   const store = useBuilderStoreApi()
-  const publish = usePublishForm()
+  const publish = usePublishForm(form.id)
+  // Problems with the settings are solved there, not on the canvas.
+  useEffect(() => store.getState().clearIssue("settings"), [store, form.settings])
   const unarchive = useUnarchiveForm()
   const live = form.status === "PUBLISHED"
   const pending = usePendingChanges()
@@ -123,7 +127,7 @@ function PublishButton() {
       toast.error("Save your changes before publishing.")
       return
     }
-    publish.mutate(form.id, {
+    publish.mutate(undefined, {
       onSuccess: (published) => {
         store.getState().setIssues({})
         toast.success(`Version ${published.publishedVersion} is live`, {
@@ -158,7 +162,7 @@ function PublishButton() {
   return (
     <Button id="publish-form" onClick={() => void onPublish()} disabled={publish.isPending}>
       {publish.isPending ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
-      {form.publishedVersion ? "Publish changes" : "Publish"}
+      <span>Publish{form.publishedVersion !== null && <span className="max-sm:hidden"> changes</span>}</span>
     </Button>
   )
 }
@@ -169,6 +173,7 @@ interface BuilderHeaderProps {
   right?: Panel
   onPreview: () => void
   onVersions: () => void
+  onAccess: () => void
   onDetails: () => void
   onShare: () => void
   onLogic: () => void
@@ -177,19 +182,20 @@ interface BuilderHeaderProps {
   onIntegrations: () => void
 }
 
-export function BuilderHeader({ left, right, onPreview, onVersions, onDetails, onShare, onLogic, onLanguages, onDesign, onIntegrations }: BuilderHeaderProps) {
+export function BuilderHeader({ left, right, onPreview, onVersions, onAccess, onDetails, onShare, onLogic, onLanguages, onDesign, onIntegrations }: BuilderHeaderProps) {
   const { form, readOnly } = useBuilderContext()
   const { workspace } = useWorkspace()
   const router = useRouter()
   const def = useBuilder((s) => s.def)
-  const formIssues = useBuilder((s) => s.issues.form)
+  const issues = useBuilder((s) => s.issues)
+  const formIssues = useMemo(() => formProblems(issues, def), [issues, def])
   const logicIssueCount = useBuilder((s) => Object.keys(s.issues).filter((k) => k.startsWith("logic:")).length)
   const ruleCount = useBuilder((s) => s.def.logic.length + s.def.variables.length + s.def.endings.length)
   const wrongRules = useMemo(() => Object.keys(logicIssues(def)).length, [def])
   const pending = usePendingChanges()
   const unpublish = useUnpublishForm()
   const estimate = useMemo(() => formatDuration(estimateSeconds(def)), [def])
-  const formsPath = workspacePath(workspace.slug, "/forms")
+  const formsPath = formsListPath(workspace.slug, form.folderId)
   const publicUrl = `${typeof window === "undefined" ? "" : window.location.origin}/f/${form.slug}`
 
   const copyLink = () =>
@@ -232,6 +238,14 @@ export function BuilderHeader({ left, right, onPreview, onVersions, onDetails, o
               </Button>
             </TooltipTrigger>
             <TooltipContent>Version history</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Team access" onClick={onAccess}>
+                <UsersIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Team access: who can open and edit this form</TooltipContent>
           </Tooltip>
           <Button variant="outline" onClick={onShare}>
             <Share2Icon data-icon="inline-start" />
@@ -300,9 +314,9 @@ export function BuilderHeader({ left, right, onPreview, onVersions, onDetails, o
         </div>
       </div>
 
-      {(formIssues || logicIssueCount > 0) && (
+      {(formIssues.length > 0 || logicIssueCount > 0) && (
         <div role="alert" className="flex flex-wrap items-center gap-x-3 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive">
-          {formIssues && <span>{formIssues.join(" · ")}</span>}
+          {formIssues.length > 0 && <span>{formIssues.join(" · ")}</span>}
           {logicIssueCount > 0 && (
             <Button variant="link" size="sm" className="h-auto p-0 text-destructive" onClick={onLogic}>
               {logicIssueCount === 1 ? "One problem" : `${logicIssueCount} problems`} in the logic: open it to fix

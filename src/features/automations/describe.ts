@@ -3,6 +3,7 @@ import { stageOf } from "@/features/responses/types"
 import type { FormDefinition } from "@/features/forms/types"
 import { integrationName } from "@/features/integrations/catalog"
 import type { Integration } from "@/features/integrations/api"
+import { plainLabel } from "@/features/logic/piping"
 import { conditionsText } from "@/features/logic/sentence"
 import { leadStageOf } from "@/features/leads/types"
 import type { Automation, AutomationAction, AutomationTrigger } from "./api"
@@ -55,7 +56,7 @@ function actionText(a: AutomationAction, { def, people = [], integrations = [] }
     case "assign":
       return `assign to ${person(a.userId)}`
     case "task":
-      return `add the task “${a.title}”${a.userId ? ` for ${person(a.userId)}` : ""}`
+      return `add the task “${plainLabel(def ?? { fields: {}, variables: [] }, a.title)}”${a.userId ? ` for ${person(a.userId)}` : ""}`
     case "lead":
       return [a.stage ? `move the contact to ${leadStageOf(a.stage).label}` : "", a.userId ? `give the contact to ${person(a.userId)}` : "", a.tags.length ? `tag the contact ${a.tags.map((t) => `“${t}”`).join(", ")}` : ""].filter(Boolean).join(", ")
     case "approval":

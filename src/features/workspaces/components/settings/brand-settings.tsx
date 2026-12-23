@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { useReportUnsaved } from "@/components/app/unsaved-changes"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -22,7 +23,7 @@ import { emptyDefinition } from "@/features/builder/lib/definition"
 import { DEFAULT_SETTINGS, type FormDefinition, type FormSettings } from "@/features/forms/types"
 import { FormPreview } from "@/features/renderer/form-preview"
 import { DEFAULT_THEME } from "@/features/themes/theme"
-import { ThemeControls } from "@/features/themes/theme-controls"
+import { ThemeControls, useWrongColours } from "@/features/themes/theme-controls"
 import { errorMessage } from "@/lib/api/errors"
 import { useUpdateBrandKit, type BrandKit } from "../../api"
 import { useWorkspace } from "../../context"
@@ -63,7 +64,10 @@ export function BrandSettings() {
   const saved = workspace.brandKit
   const [draft, setDraft] = useState<BrandKit>(saved ?? NEW_KIT)
   const [applyToAll, setApplyToAll] = useState(false)
-  const dirty = !saved || JSON.stringify(draft) !== JSON.stringify(saved)
+  const edited = JSON.stringify(draft) !== JSON.stringify(saved ?? NEW_KIT)
+  const dirty = !saved || edited
+  const colours = useWrongColours()
+  useReportUnsaved(editable && (edited || colours.wrong))
 
   const submit = (brandKit: BrandKit | null, message: string) =>
     save.mutate(
@@ -90,7 +94,7 @@ export function BrandSettings() {
       </CardHeader>
       <CardContent className="grid gap-6 py-2 md:grid-cols-[280px_1fr]">
         <fieldset disabled={!editable} className="flex min-w-0 flex-col gap-5">
-          <ThemeControls value={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} workspaceId={workspace.id} />
+          <ThemeControls value={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} workspaceId={workspace.id} onWrong={colours.onWrong} />
         </fieldset>
         <div className="overflow-hidden rounded-xl border" aria-label="Preview">
           <FormPreview form={SAMPLE.form} definition={SAMPLE.definition} theme={{ ...draft, useBrandKit: true, layout: "classic", customCss: "" }} className="min-h-full" />
@@ -102,7 +106,8 @@ export function BrandSettings() {
             <Checkbox checked={applyToAll} onCheckedChange={(v) => setApplyToAll(v === true)} />
             Also switch all existing forms to it
           </Label>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            {colours.wrong && <p className="text-xs text-destructive">Correct the colour first.</p>}
             {saved && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -122,7 +127,7 @@ export function BrandSettings() {
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            <Button disabled={(!dirty && !applyToAll) || save.isPending} onClick={() => submit(draft, applyToAll ? "Brand kit saved and used by all forms" : "Brand kit saved")}>
+            <Button disabled={(!dirty && !applyToAll) || save.isPending || colours.wrong} onClick={() => submit(draft, applyToAll ? "Brand kit saved and used by all forms" : "Brand kit saved")}>
               {save.isPending && <Spinner data-icon="inline-start" />}
               Save brand kit
             </Button>

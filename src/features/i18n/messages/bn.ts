@@ -5,6 +5,7 @@ const bn: Messages = {
   next: "পরবর্তী",
   back: "পেছনে",
   progress: "অগ্রগতি",
+  pageOf: "পৃষ্ঠা {n} / {total}",
   restored: "আপনার আগে শুরু করা উত্তরগুলো ফিরিয়ে আনা হয়েছে।",
   savedHere: "এই ডিভাইসে সংরক্ষিত",
   exceptFiles: "(ফাইল ছাড়া)",

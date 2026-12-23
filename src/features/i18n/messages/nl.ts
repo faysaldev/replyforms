@@ -5,6 +5,7 @@ const nl: Messages = {
   next: "Volgende",
   back: "Terug",
   progress: "Voortgang",
+  pageOf: "Pagina {n} van {total}",
   restored: "We hebben je eerder ingevulde antwoorden hersteld.",
   savedHere: "Opgeslagen op dit apparaat",
   exceptFiles: "(behalve bestanden)",

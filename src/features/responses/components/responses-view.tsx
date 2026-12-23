@@ -25,7 +25,7 @@ import { formatRelative } from "@/lib/format"
 import { workspacePath } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 import { useSubmissionCounts, useSubmissions } from "../api"
-import { answerText, formatDuration } from "../format"
+import { answerText, columnsFor, formatDuration } from "../format"
 import { sourceLabel, type Submission } from "../types"
 import { useHiddenResponses } from "../undo"
 import { useResponseFilters } from "../use-response-filters"
@@ -39,7 +39,7 @@ import { ResponseList } from "./response-list"
 import { StageLabel } from "./stage"
 import { ViewsBar } from "./views-bar"
 
-const TabCount = ({ n }: { n: number | undefined }) => (n ? <span className="text-xs text-muted-foreground tabular-nums">{n.toLocaleString()}</span> : null)
+const TabCount = ({ n }: { n: number | undefined }) => (n ? <span className="text-xs text-muted-foreground tabular-nums">{` ${n.toLocaleString()}`}</span> : null)
 
 export function ResponsesView() {
   const { formId } = useParams<{ formId: string }>()
@@ -118,7 +118,10 @@ export function ResponsesView() {
       id: c.fieldId,
       header: c.archived ? `${c.label} (removed)` : c.label,
       cell: ({ row }) => {
-        const text = answerText(c, row.original.answers[c.fieldId])
+        const { answers } = row.original
+        // An ending can name the person who got it.
+        const own = c.options.some((o) => o.template) ? columnsFor(responseColumns ?? [], answers).find((x) => x.fieldId === c.fieldId)! : c
+        const text = answerText(own, answers[c.fieldId])
         return text ? <span className="line-clamp-2 max-w-64 break-words">{text}</span> : <span className="text-muted-foreground">—</span>
       },
     }))
@@ -179,6 +182,12 @@ export function ResponsesView() {
                 Spam
                 <TabCount n={counts?.spam} />
               </TabsTrigger>
+              {(counts?.test || status === "test") && (
+                <TabsTrigger value="test">
+                  Tests
+                  <TabCount n={counts?.test} />
+                </TabsTrigger>
+              )}
               <TabsTrigger value="all">All</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -306,6 +315,8 @@ export function ResponsesView() {
                                 ? "No responses match these filters"
                                 : status === "spam"
                                   ? "No spam. Nice."
+                                  : status === "test"
+                                    ? "No test responses. Send one from Share → Send a test response in the builder."
                                   : status === "partial"
                                     ? form.data?.settings.savePartials
                                       ? "No unfinished responses right now. They show up here when someone starts the form and leaves."

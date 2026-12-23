@@ -5,6 +5,7 @@ const ur: Messages = {
   next: "آگے",
   back: "پیچھے",
   progress: "پیش رفت",
+  pageOf: "صفحہ {n} از {total}",
   restored: "آپ کے پہلے شروع کیے گئے جوابات بحال کر دیے گئے ہیں۔",
   savedHere: "اس ڈیوائس پر محفوظ",
   exceptFiles: "(فائلوں کے علاوہ)",

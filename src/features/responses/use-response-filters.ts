@@ -7,7 +7,7 @@ import { STAGES, type Layout, type ResponseFilters, type Stage, type StatusFilte
 export const DATE_PRESETS = { all: "All time", today: "Today", "7d": "Last 7 days", "30d": "Last 30 days", "90d": "Last 90 days" } as const
 export type DatePreset = keyof typeof DATE_PRESETS
 
-const STATUSES: readonly string[] = ["complete", "partial", "spam", "all"]
+const STATUSES: readonly string[] = ["complete", "partial", "spam", "test", "all"]
 const utcDay = (offsetDays = 0) => new Date(Date.now() - offsetDays * 86_400_000).toISOString().slice(0, 10)
 const presetRange = (p: DatePreset): { from?: string } => (p === "all" ? {} : { from: utcDay(p === "today" ? 0 : Number(p.replace("d", "")) - 1) })
 
@@ -34,7 +34,7 @@ export function useResponseFilters() {
     search,
     setSearch,
     openId: params.get("response"),
-    /** Anything beyond the Responses / Partial / Spam / All tabs. */
+    /** Anything beyond the Responses / Partial / Spam / Test / All tabs. */
     narrowed: Boolean(q || stage || tag || assignee || source) || preset !== "all",
     setParams,
     setStage: (next: Stage | undefined) => setParams({ stage: next }),

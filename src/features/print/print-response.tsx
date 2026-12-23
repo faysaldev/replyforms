@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation"
 import { useSubmission } from "@/features/responses/api"
-import { AnswerValue, formatDuration } from "@/features/responses/format"
+import { AnswerValue, columnsFor, formatDuration } from "@/features/responses/format"
 import { errorMessage } from "@/lib/api/errors"
 import { PrintShell } from "./print-shell"
 
@@ -27,7 +27,7 @@ export function PrintResponse() {
             </p>
           </header>
           <dl className="flex flex-col gap-6">
-            {d.columns.map((c) => (
+            {columnsFor(d.columns, d.submission.answers).map((c) => (
               <div key={c.fieldId} className="break-inside-avoid">
                 <dt className="text-sm font-medium text-muted-foreground">{c.label}</dt>
                 <dd className="mt-1">

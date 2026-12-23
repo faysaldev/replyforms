@@ -2,7 +2,6 @@
 
 import { ChevronsUpDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserCogIcon } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { UserAvatar } from "@/components/app/user-avatar"
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 import { useLogout } from "@/features/auth/api"
+import { leaveApp } from "@/features/auth/session"
 import { workspacePath } from "@/lib/navigation"
 import { useWorkspace } from "../context"
 
@@ -28,14 +28,13 @@ export function NavUser() {
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
   const logout = useLogout()
-  const router = useRouter()
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" aria-label={`Your account: ${user.name ? `${user.name}, ` : ""}${user.email}`}>
               <UserAvatar user={user} />
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-medium">{user.name ?? user.email}</span>
@@ -46,7 +45,7 @@ export function NavUser() {
           </DropdownMenuTrigger>
           <DropdownMenuContent className="min-w-56" side={isMobile ? "bottom" : "right"} align="end">
             <DropdownMenuLabel className="font-normal">
-              <span className="block truncate text-sm font-medium">{user.name}</span>
+              <span className="block truncate text-sm font-medium">{user.name}</span>{" "}
               <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -76,10 +75,7 @@ export function NavUser() {
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={logout.isPending}
-              onSelect={() => logout.mutate("this", { onSettled: () => router.replace("/login") })}
-            >
+            <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate("this", { onSettled: () => leaveApp() })}>
               <LogOutIcon />
               Log out
             </DropdownMenuItem>

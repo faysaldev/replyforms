@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button"
 import { useWorkspace, WorkspaceContext } from "@/features/workspaces/context"
 import { hasRole } from "@/features/workspaces/roles"
 import { ApiError, errorMessage } from "@/lib/api/errors"
-import { workspacePath } from "@/lib/navigation"
 import { useForm } from "../api"
+import { formsListPath } from "../list-address"
 
 /**
  * Every page about one form. `can()` follows the person's role on that form, which may differ from the
@@ -38,7 +38,7 @@ export function FormRoleScope({ children }: { children: ReactNode }) {
                 </Button>
               )}
               <Button asChild variant="outline">
-                <Link href={workspacePath(context.workspace.slug, "/forms")}>Back to forms</Link>
+                <Link href={formsListPath(context.workspace.slug)}>Back to forms</Link>
               </Button>
             </div>
           }

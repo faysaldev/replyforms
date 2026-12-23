@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { SubmitButton } from "@/components/app/submit-button"
+import { useReportUnsaved } from "@/components/app/unsaved-changes"
 import { TextField } from "@/components/app/text-field"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup } from "@/components/ui/field"
@@ -30,9 +31,12 @@ export function GeneralSettings() {
   const form = useForm({ resolver: zodResolver(schema), values: { name: workspace.name, slug: workspace.slug } })
   const slug = useWatch({ control: form.control, name: "slug" })
 
+  useReportUnsaved(form.formState.isDirty)
+
   const onSubmit = form.handleSubmit((values) =>
     update.mutate(values, {
       onSuccess: ({ workspace: updated }) => {
+        form.reset({ name: updated.name, slug: updated.slug })
         toast.success("Workspace updated")
         // The URL contains the slug: move to the new one without a reload.
         if (updated.slug !== workspace.slug) window.history.replaceState(null, "", workspacePath(updated.slug, "/settings"))

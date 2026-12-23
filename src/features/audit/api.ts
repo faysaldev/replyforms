@@ -12,7 +12,7 @@ export type AuditEntry = components["schemas"]["AuditEntry"]
 export type AuditFilters = NonNullable<operations["getWorkspacesWorkspaceIdAuditlogExportcsv"]["parameters"]["query"]>
 export type AuditArea = NonNullable<AuditFilters["area"]>
 
-export function useAuditLog(filters: AuditFilters) {
+export function useAuditLog(filters: AuditFilters, enabled = true) {
   const { workspace } = useWorkspace()
   return useInfiniteQuery({
     queryKey: queryKeys.audit(workspace.id, filters),
@@ -21,6 +21,7 @@ export function useAuditLog(filters: AuditFilters) {
     getNextPageParam: (last) => last.nextCursor,
     placeholderData: (previous) => previous,
     staleTime: 0,
+    enabled,
   })
 }
 

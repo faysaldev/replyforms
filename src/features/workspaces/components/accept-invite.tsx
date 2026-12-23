@@ -9,6 +9,7 @@ import { Logo, LogoMark } from "@/components/app/logo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
+import { leaveApp } from "@/features/auth/session"
 import { useLogout } from "@/features/auth/api"
 import { useMe } from "@/features/users/api"
 import { errorMessage } from "@/lib/api/errors"
@@ -109,7 +110,7 @@ export function AcceptInvite() {
               variant="outline"
               className="w-full"
               disabled={logout.isPending}
-              onClick={() => logout.mutate("this", { onSettled: () => router.replace(qs("/login")) })}
+              onClick={() => logout.mutate("this", { onSettled: () => leaveApp(qs("/login")) })}
             >
               Sign in with a different account
             </Button>

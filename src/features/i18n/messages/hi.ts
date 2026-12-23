@@ -5,6 +5,7 @@ const hi: Messages = {
   next: "आगे",
   back: "पीछे",
   progress: "प्रगति",
+  pageOf: "पृष्ठ {n} / {total}",
   restored: "आपके पहले शुरू किए गए उत्तर वापस ले आए गए हैं।",
   savedHere: "इस डिवाइस पर सहेजा गया",
   exceptFiles: "(फ़ाइलों को छोड़कर)",

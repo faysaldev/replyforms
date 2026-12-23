@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
 import { ApiError } from "@/lib/api/errors"
+import { useResetOnHide } from "@/hooks/use-reset-on-hide"
 import { handleFormError } from "@/lib/forms"
 import { useResetPassword } from "../api"
 import { resetPasswordSchema, type ResetPasswordValues } from "../schemas"
@@ -23,6 +24,7 @@ export function ResetPasswordForm() {
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: { password: "", confirm: "" },
   })
+  useResetOnHide(() => form.reset())
 
   if (reset.isSuccess) {
     return (

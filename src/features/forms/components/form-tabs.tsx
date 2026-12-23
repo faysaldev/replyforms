@@ -35,8 +35,8 @@ export function FormTabs({ workspaceSlug, formId }: { workspaceSlug: string; for
           >
             {tab.label}
             {tab.path === "responses" && counts && counts.complete > 0 && (
-              <span className="ml-1.5 hidden rounded-full bg-muted sm:inline-foreground/15 px-1.5 text-xs tabular-nums" title={describeCounts(counts)}>
-                {counts.complete.toLocaleString()}
+              <span className="ml-1.5 hidden rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums sm:inline" title={describeCounts(counts)}>
+                {` ${counts.complete.toLocaleString()}`}
               </span>
             )}
           </Link>

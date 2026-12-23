@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { emptyDefinition } from "@/features/builder/lib/definition"
 import type { FormDefinition } from "@/features/forms/types"
-import { addField, addPage, removePage, updateField } from "../lib/definition"
+import { addField, addPage, removePage, renamePage, updateField } from "../lib/definition"
 import { createBuilderStore, currentPageId, isDirty } from "../store"
 
 const empty: FormDefinition = emptyDefinition("p1")
@@ -74,5 +74,13 @@ describe("builder store", () => {
     s().focusPage(pageId)
     s().apply((d) => removePage(d, pageId))
     expect(currentPageId(s())).toBe("p1")
+  })
+
+  it("doesn't count leaving a page title as it was as an edit", () => {
+    const store = createBuilderStore(empty, 0, "")
+    store.getState().apply((d) => renamePage(d, "p1", ""))
+    expect(isDirty(store.getState())).toBe(false)
+    store.getState().apply((d) => renamePage(d, "p1", "About you"))
+    expect(isDirty(store.getState())).toBe(true)
   })
 })

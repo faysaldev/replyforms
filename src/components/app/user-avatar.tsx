@@ -7,6 +7,7 @@ export function initials(name: string | null | undefined, email: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?"
 }
 
+/** Always next to the person's name, so screen readers skip it. */
 export function UserAvatar({
   user,
   className,
@@ -15,7 +16,7 @@ export function UserAvatar({
   className?: string
 }) {
   return (
-    <Avatar className={cn("size-8 rounded-lg", className)}>
+    <Avatar aria-hidden className={cn("size-8 rounded-lg", className)}>
       {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
       <AvatarFallback className="rounded-lg text-xs font-medium">{initials(user.name, user.email)}</AvatarFallback>
     </Avatar>

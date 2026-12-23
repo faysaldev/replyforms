@@ -30,7 +30,7 @@ export function WorkspaceSwitcher() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" aria-label={`Workspace: ${workspace.name}, ${PLAN_LABEL[workspace.plan]}`}>
               <LogoMark />
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-semibold">{workspace.name}</span>
@@ -43,7 +43,7 @@ export function WorkspaceSwitcher() {
             <DropdownMenuLabel className="text-xs text-muted-foreground">Workspaces</DropdownMenuLabel>
             {workspaces.map((w) => (
               <DropdownMenuItem key={w.id} asChild>
-                <Link href={workspacePath(w.slug)} className="gap-2">
+                <Link href={workspacePath(w.slug)} className="gap-2" aria-label={`${w.name}, ${ROLE_LABEL[w.role]}`} aria-current={w.id === workspace.id || undefined}>
                   <LogoMark className="size-6 text-xs" />
                   <span className="flex-1 truncate">{w.name}</span>
                   <span className="text-xs text-muted-foreground">{ROLE_LABEL[w.role]}</span>

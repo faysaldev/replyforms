@@ -90,7 +90,7 @@ function deleteWithUndo(qc: QueryClient, formId: string, rows: Row[]) {
   })
 }
 
-const SHOWS: Record<StatusFilter, Submission["status"][]> = { complete: ["COMPLETE"], partial: ["PARTIAL"], spam: ["SPAM"], all: ["COMPLETE", "SPAM"] }
+const SHOWS: Record<StatusFilter, Submission["status"][]> = { complete: ["COMPLETE"], partial: ["PARTIAL"], spam: ["SPAM"], test: ["TEST"], all: ["COMPLETE", "SPAM"] }
 
 /** Moves rows between Responses and Spam in every cached list, before the server answers. */
 function patchLists(qc: QueryClient, formId: string, ids: ReadonlySet<string>, to: "COMPLETE" | "SPAM") {
@@ -111,7 +111,7 @@ function patchLists(qc: QueryClient, formId: string, ids: ReadonlySet<string>, t
 
 async function setSpam(qc: QueryClient, formId: string, rows: Row[], spam: boolean, undoable = true) {
   const to = spam ? "SPAM" : "COMPLETE"
-  const changing = rows.filter((r) => r.status !== "PARTIAL" && r.status !== to)
+  const changing = rows.filter((r) => r.status !== "PARTIAL" && r.status !== "TEST" && r.status !== to)
   if (changing.length === 0) return
   const ids = changing.map((r) => r.id)
   await qc.cancelQueries({ queryKey: queryKeys.submissions(formId) })

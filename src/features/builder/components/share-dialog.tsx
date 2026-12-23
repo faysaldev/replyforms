@@ -1,7 +1,8 @@
 "use client"
 
-import { CheckIcon, CopyIcon, ExternalLinkIcon, TriangleAlertIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, ExternalLinkIcon, FlaskConicalIcon, TriangleAlertIcon } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -11,8 +12,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { isReady, useDomains } from "@/features/domains/api"
+import { useTestLink } from "@/features/forms/api"
 import type { FormDefinition } from "@/features/forms/types"
 import { LANGUAGE_NAMES } from "@/features/i18n/languages"
+import { errorMessage } from "@/lib/api/errors"
 import { useBuilderContext } from "../context"
 import { fieldTitle } from "../fields/registry"
 import { embedCode, linkFields, prefilledLink, type EmbedKind, type EmbedSide } from "../lib/share"
@@ -168,10 +171,10 @@ function PrefilledLink({ link, def, name, live }: { link: string; def: FormDefin
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button variant="outline" size="sm" asChild>
             <a href={filled} target="_blank" rel="noreferrer">
-              <ExternalLinkIcon data-icon="inline-start" /> Open to test
+              <ExternalLinkIcon data-icon="inline-start" /> Open it
             </a>
           </Button>
-          <p className="text-sm text-muted-foreground">This is the live form: a test you submit counts as a response.</p>
+          <p className="text-sm text-muted-foreground">This is the live form: what you submit counts as a response. To try it without that, use “Send a test response” under Link.</p>
         </div>
       )}
       <section aria-label="QR code of the prefilled link" className="border-t pt-4">
@@ -181,9 +184,39 @@ function PrefilledLink({ link, def, name, live }: { link: string; def: FormDefin
   )
 }
 
+/** Opens the live form so that what is sent is marked as a test. */
+function TestResponse({ formId }: { formId: string }) {
+  const link = useTestLink(formId)
+  const open = () => {
+    // Opened by the click itself, or the browser would block it.
+    const tab = window.open("", "_blank")
+    link.mutate(undefined, {
+      onSuccess: (url) => {
+        if (tab) tab.location.href = url
+        else window.location.assign(url)
+      },
+      onError: (e) => {
+        tab?.close()
+        toast.error(errorMessage(e))
+      },
+    })
+  }
+  return (
+    <section aria-label="Test" className="flex flex-col gap-2 border-t pt-4">
+      <p className="text-sm font-medium">Try it before you share it</p>
+      <p className="text-sm text-muted-foreground">
+        Fill in the live form without leaving a trace: test responses have their own tab under Responses. They aren&apos;t counted, take no place or payment, and send no emails, notifications or automations.
+      </p>
+      <Button variant="outline" size="sm" className="self-start" disabled={link.isPending} onClick={open}>
+        <FlaskConicalIcon data-icon="inline-start" /> Send a test response
+      </Button>
+    </section>
+  )
+}
+
 /** Link, QR code, prefilled link and embed snippets for the live form. */
 export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { form } = useBuilderContext()
+  const { form, readOnly } = useBuilderContext()
   const def = useBuilder((s) => s.def)
   const origin = typeof window === "undefined" ? "" : window.location.origin
   const standard = `${origin}/f/${form.slug}`
@@ -242,6 +275,7 @@ export function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                 Open the live form <ExternalLinkIcon />
               </a>
             </Button>
+            {live && !readOnly && <TestResponse formId={form.id} />}
           </TabsContent>
           <TabsContent value="qr" className="mt-4">
             <QrCode link={link} name={form.title} />

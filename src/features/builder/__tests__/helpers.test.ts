@@ -48,12 +48,12 @@ describe("progress", () => {
 
 describe("response counts", () => {
   it("spells out what a form holds", () => {
-    expect(describeCounts({ complete: 3, partial: 1, spam: 0 })).toBe("3 responses, 1 unfinished")
-    expect(describeCounts({ complete: 1, partial: 0, spam: 2 })).toBe("1 response, 2 spam")
+    expect(describeCounts({ complete: 3, partial: 1, spam: 0, test: 0 })).toBe("3 responses, 1 unfinished")
+    expect(describeCounts({ complete: 1, partial: 0, spam: 2, test: 0 })).toBe("1 response, 2 spam")
   })
   it("follows moves and deletions", () => {
-    const start = { complete: 3, partial: 1, spam: 0 }
-    expect(moveCounts(start, ["COMPLETE", "COMPLETE"], "SPAM")).toEqual({ complete: 1, partial: 1, spam: 2 })
-    expect(moveCounts(start, ["COMPLETE", "PARTIAL"], null)).toEqual({ complete: 2, partial: 0, spam: 0 })
+    const start = { complete: 3, partial: 1, spam: 0, test: 0 }
+    expect(moveCounts(start, ["COMPLETE", "COMPLETE"], "SPAM")).toEqual({ complete: 1, partial: 1, spam: 2, test: 0 })
+    expect(moveCounts(start, ["COMPLETE", "PARTIAL"], null)).toEqual({ complete: 2, partial: 0, spam: 0, test: 0 })
   })
 })

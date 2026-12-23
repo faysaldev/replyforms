@@ -28,7 +28,7 @@ import { EmailQuestionSelect, SettingSwitch } from "./setting-switch"
 import { AccessTab } from "./form-access-tab"
 import { DataTab } from "./form-data-tab"
 import { SharingTab } from "./form-sharing-tab"
-import { TokenTextarea, textTokens } from "./token-input"
+import { TokenTextarea, textTokens, type TokenBox } from "./token-input"
 import { TokenPicker } from "./token-picker"
 
 const detailsSchema = z.object({
@@ -68,7 +68,7 @@ function DetailsTab({ onDirty }: TabProps) {
       onSubmit={details.handleSubmit((v) =>
         update.mutate(
           { title: v.title, type: v.type, description: v.description.trim() || null },
-          { onSuccess: () => (details.reset(v), toast.success("Details saved")), onError: (e) => handleFormError(e, details.setError, ["title", "type", "description"]) },
+          { onSuccess: () => (details.reset(v), toast.success("Details saved", form.status === "PUBLISHED" ? { description: "Publish to show them on the live form." } : undefined)), onError: (e) => handleFormError(e, details.setError, ["title", "type", "description"]) },
         ),
       )}
     >
@@ -278,20 +278,7 @@ function EmailsTab({ onDirty }: TabProps) {
   })
   useReportDirty("emails", email.formState.isDirty, onDirty)
   const enabled = useWatch({ control: email.control, name: "enabled" })
-  const messageRef = useRef<HTMLTextAreaElement | null>(null)
-
-  const insertToken = (token: string) => {
-    const el = messageRef.current
-    const current = email.getValues("message")
-    const at = el?.selectionStart ?? current.length
-    const next = `${current.slice(0, at)}{{${token}}}${current.slice(el?.selectionEnd ?? at)}`
-    email.setValue("message", next, { shouldDirty: true })
-    requestAnimationFrame(() => {
-      el?.focus()
-      const pos = at + token.length + 4
-      el?.setSelectionRange(pos, pos)
-    })
-  }
+  const message = useRef<TokenBox>(null)
 
   return (
     <form
@@ -334,18 +321,21 @@ function EmailsTab({ onDirty }: TabProps) {
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid || undefined}>
                     <FieldLabel htmlFor="ar-message">Message</FieldLabel>
-                    <Textarea
+                    <TokenTextarea
+                      ref={message}
                       id="ar-message"
+                      def={def}
+                      tokens={[]}
+                      noMenu
                       rows={6}
                       maxLength={5000}
-                      {...field}
-                      ref={(el) => {
-                        field.ref(el)
-                        messageRef.current = el
-                      }}
+                      disabled={readOnly}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
                       aria-invalid={fieldState.invalid || undefined}
                     />
-                    {!readOnly && <TokenPicker def={def} onInsert={insertToken} />}
+                    {!readOnly && <TokenPicker def={def} onInsert={(token) => message.current?.insert(token)} />}
                     <FieldDescription>Click a question to insert its answer into the message.</FieldDescription>
                     {fieldState.error && <FieldError>{fieldState.error.message}</FieldError>}
                   </Field>

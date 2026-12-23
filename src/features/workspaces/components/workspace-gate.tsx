@@ -1,10 +1,14 @@
 "use client"
 
 import Link from "next/link"
+import { useQueryClient } from "@tanstack/react-query"
 import { usePathname } from "next/navigation"
 import { useEffect, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { endSession } from "@/features/auth/session"
+import type { Me } from "@/features/users/api"
+import { SESSION_OVER } from "@/lib/api/client"
+import { queryKeys } from "@/lib/query-keys"
 import { lastWorkspace } from "@/lib/navigation"
 import { WorkspaceContext, useWorkspaceState } from "../context"
 import { PageSkeleton } from "./skeletons"
@@ -17,6 +21,16 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
   const state = useWorkspaceState()
   const pathname = usePathname()
   const readySlug = state.status === "ready" ? state.value.workspace.slug : null
+
+  // Signed out elsewhere: ask who is here once more instead of showing the last account's pages.
+  const qc = useQueryClient()
+  useEffect(() => {
+    const check = () => {
+      if (qc.getQueryData<Me | null>(queryKeys.me) && !qc.isFetching({ queryKey: queryKeys.me })) void qc.refetchQueries({ queryKey: queryKeys.me })
+    }
+    window.addEventListener(SESSION_OVER, check)
+    return () => window.removeEventListener(SESSION_OVER, check)
+  }, [qc])
 
   useEffect(() => {
     if (state.status === "signed-out") void endSession(pathname)

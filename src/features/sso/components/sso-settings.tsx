@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/app/confirm-dialog"
 import { CopyValue } from "@/components/app/copy-value"
 import { SubmitButton } from "@/components/app/submit-button"
+import { useReportUnsaved } from "@/components/app/unsaved-changes"
 import { TextField } from "@/components/app/text-field"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -56,6 +57,8 @@ function Provider({ sso, proven }: { sso: Sso; proven: boolean }) {
   })
   const [enabled, enforced] = useWatch({ control: form.control, name: ["enabled", "enforced"] })
 
+  useReportUnsaved(form.formState.isDirty)
+
   const readFile = async (picked: File | undefined) => {
     if (!picked) return
     const found = readProviderMetadata(await picked.text())
@@ -75,7 +78,7 @@ function Provider({ sso, proven }: { sso: Sso; proven: boolean }) {
         save.mutate(
           { ...v, enforced: v.enabled && v.enforced, certificates: splitPem(v.certificates) },
           {
-            onSuccess: () => toast.success(v.enabled ? "Company sign-in is on" : "Saved"),
+            onSuccess: () => (form.reset(v), toast.success(v.enabled ? "Company sign-in is on" : "Saved")),
             onError: (e) =>
               handleFormError(e, (name, err) => form.setError(String(name).split(".")[0] as keyof Values, err), [
                 "entityId",

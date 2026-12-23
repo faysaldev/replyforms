@@ -5,6 +5,7 @@ const es: Messages = {
   next: "Siguiente",
   back: "Atrás",
   progress: "Progreso",
+  pageOf: "Página {n} de {total}",
   restored: "Hemos recuperado las respuestas que habías empezado.",
   savedHere: "Guardado en este dispositivo",
   exceptFiles: "(excepto archivos)",

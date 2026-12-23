@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useId, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -10,13 +10,36 @@ import type { BrandKit } from "@/features/forms/types"
 import { cn } from "@/lib/utils"
 import { FONT_STACKS, PRESETS, RADIUS, luminance } from "./theme"
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+/** "1a2b3c", "#1A2B3C" and "#abc" are all fine; null = not a colour (yet). */
+export function readHex(text: string): string | null {
+  const hex = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(text.trim())?.[1]?.toLowerCase()
+  if (!hex) return null
+  return `#${hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex}`
+}
+
+type ReportWrong = (label: string, wrong: boolean) => void
+
+/** Whether a colour is typed wrong right now: such a design can't be saved. Pass `onWrong` to <ThemeControls>. */
+export function useWrongColours() {
+  const [labels, setLabels] = useState<readonly string[]>([])
+  const onWrong = useCallback<ReportWrong>((label, wrong) => setLabels((all) => (all.includes(label) === wrong ? all : wrong ? [...all, label] : all.filter((l) => l !== label))), [])
+  return { wrong: labels.length > 0, onWrong }
+}
+
+function ColorField({ label, value, onChange, onWrong }: { label: string; value: string; onChange: (v: string) => void; onWrong?: ReportWrong }) {
   const [text, setText] = useState(value)
   const [prev, setPrev] = useState(value)
   if (prev !== value) {
     setPrev(value)
-    setText(value)
+    // Keep what is being typed when it means the same colour.
+    if (readHex(text) !== value) setText(value)
   }
+  const errorId = useId()
+  const wrong = readHex(text) === null
+  useEffect(() => {
+    onWrong?.(label, wrong)
+    return () => onWrong?.(label, false)
+  }, [onWrong, label, wrong])
   return (
     <div className="flex flex-col gap-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
@@ -25,14 +48,30 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
         <Input
           aria-label={label}
           value={text}
-          maxLength={7}
+          maxLength={9}
+          spellCheck={false}
+          aria-invalid={wrong || undefined}
+          aria-describedby={wrong ? errorId : undefined}
           className="h-8 font-mono text-xs"
           onChange={(e) => {
             setText(e.target.value)
-            if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) onChange(e.target.value.toLowerCase())
+            const hex = readHex(e.target.value)
+            // Three digits may be the start of six: they count once the field is left.
+            if (hex && e.target.value.trim().length >= 6) onChange(hex)
+          }}
+          onBlur={() => {
+            const hex = readHex(text)
+            if (!hex) return
+            setText(hex)
+            if (hex !== value) onChange(hex)
           }}
         />
       </div>
+      {wrong && (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          This isn&apos;t a colour. Use six letters or digits, like #1a2b3c. Until then the preview shows {value}.
+        </p>
+      )}
     </div>
   )
 }
@@ -63,7 +102,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 const CORNERS = Object.fromEntries(Object.entries(RADIUS).map(([k, r]) => [k, r.label])) as Record<BrandKit["radius"], string>
 
 /** Colours, font, corners, logo and badge: the part of a design a form and a brand kit share. */
-export function ThemeControls({ value, onChange, workspaceId }: { value: BrandKit; onChange: (patch: Partial<BrandKit>) => void; workspaceId: string }) {
+export function ThemeControls({ value, onChange, workspaceId, onWrong }: { value: BrandKit; onChange: (patch: Partial<BrandKit>) => void; workspaceId: string; onWrong?: ReportWrong }) {
   const lowContrast = Math.abs(luminance(value.primaryColor) - luminance(value.cardColor)) < 0.08
   return (
     <>
@@ -78,9 +117,9 @@ export function ThemeControls({ value, onChange, workspaceId }: { value: BrandKi
           ))}
         </div>
       </div>
-      <ColorField label="Buttons and accents" value={value.primaryColor} onChange={(primaryColor) => onChange({ primaryColor })} />
-      <ColorField label="Page background" value={value.backgroundColor} onChange={(backgroundColor) => onChange({ backgroundColor })} />
-      <ColorField label="Form background" value={value.cardColor} onChange={(cardColor) => onChange({ cardColor })} />
+      <ColorField label="Buttons and accents" value={value.primaryColor} onChange={(primaryColor) => onChange({ primaryColor })} onWrong={onWrong} />
+      <ColorField label="Page background" value={value.backgroundColor} onChange={(backgroundColor) => onChange({ backgroundColor })} onWrong={onWrong} />
+      <ColorField label="Form background" value={value.cardColor} onChange={(cardColor) => onChange({ cardColor })} onWrong={onWrong} />
       {lowContrast && <p className="-mt-3 text-xs text-amber-600">The accent colour is hard to see on the form background.</p>}
 
       <div className="flex flex-col gap-1.5">

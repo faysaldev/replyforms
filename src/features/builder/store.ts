@@ -4,6 +4,7 @@ import { createContext, useContext } from "react"
 import { createStore, useStore, type StoreApi } from "zustand"
 import type { FormDefinition } from "@/features/forms/types"
 import { locate } from "./lib/definition"
+import { stillWrong, type Issues } from "./lib/issues"
 
 const HISTORY_LIMIT = 100
 /** Consecutive edits to the same input within this window become one undo step. */
@@ -24,8 +25,8 @@ export interface BuilderState {
   future: FormDefinition[]
   /** Increments on every content change; the autosaver compares it with savedChangeId. */
   changeId: number
-  /** Publish problems by field id (or "form"), cleared as the user edits that field. */
-  issues: Record<string, string[]>
+  /** Publish problems (see lib/issues), cleared as they are solved. */
+  issues: Issues
   save: { status: SaveStatus; revision: number; savedChangeId: number; savedAt: string | null; error: string | null }
 
   apply: (edit: (def: FormDefinition) => FormDefinition, opts?: { select?: string | null; page?: string; added?: string; coalesceKey?: string; touches?: string }) => void
@@ -36,7 +37,8 @@ export interface BuilderState {
   highlight: (fieldIds: readonly string[]) => void
   undo: () => void
   redo: () => void
-  setIssues: (issues: Record<string, string[]>) => void
+  setIssues: (issues: Issues) => void
+  clearIssue: (key: string) => void
   /** Replace everything with a server copy (initial load, restore, reload after conflict). */
   reset: (def: FormDefinition, revision: number, savedAt: string) => void
   patchSave: (patch: Partial<BuilderState["save"]>) => void
@@ -81,7 +83,7 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
       const coalesce = opts.coalesceKey !== undefined && lastCoalesce?.key === opts.coalesceKey && now - lastCoalesce.at < COALESCE_MS
       lastCoalesce = opts.coalesceKey ? { key: opts.coalesceKey, at: now } : null
 
-      const issues = opts.touches && state.issues[opts.touches] ? omit(state.issues, opts.touches) : state.issues
+      const issues = stillWrong(opts.touches && state.issues[opts.touches] ? omit(state.issues, opts.touches) : state.issues, next)
       const selectedId = opts.select !== undefined ? opts.select : state.selectedId
       set({
         def: next,
@@ -108,6 +110,7 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
       lastCoalesce = null
       set({
         def: previous,
+        issues: stillWrong(get().issues, previous),
         past: past.slice(0, -1),
         future: [def, ...future],
         changeId: changeId + 1,
@@ -123,6 +126,7 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
       lastCoalesce = null
       set({
         def: next,
+        issues: stillWrong(get().issues, next),
         past: [...past, def],
         future: future.slice(1),
         changeId: changeId + 1,
@@ -132,6 +136,7 @@ export function createBuilderStore(def: FormDefinition, revision: number, savedA
     },
 
     setIssues: (issues) => set({ issues }),
+    clearIssue: (key) => set((s) => (s.issues[key] ? { issues: omit(s.issues, key) } : s)),
 
     reset: (nextDef, nextRevision, savedAt) => {
       lastCoalesce = null

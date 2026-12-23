@@ -38,7 +38,7 @@ export function LeadsView() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <PageHeader title="Leads" description="Everyone who answered your forms, and how far you are with them." actions={<LeadActions filters={filters} onCreated={open} />} />
+      <PageHeader title="Contacts" description="Everyone who answered your forms, and how far you are with them." actions={<LeadActions filters={filters} onCreated={open} />} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={board ? "board" : "table"} onValueChange={(v) => setParams({ layout: v === "board" ? "board" : null })}>

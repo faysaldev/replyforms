@@ -17,7 +17,7 @@ import { usePdfTemplate } from "@/features/pdf/api"
 import { useWorkspace } from "@/features/workspaces/context"
 import { errorMessage } from "@/lib/api/errors"
 import { downloadPdf, useSubmission } from "../api"
-import { AnswerValue, formatDuration } from "../format"
+import { AnswerValue, columnsFor, formatDuration } from "../format"
 import { sourceLabel } from "../types"
 import { useResponseActions } from "../undo"
 import { PaymentSummary } from "./payment-summary"
@@ -67,23 +67,24 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
   const detail = useSubmission(submissionId)
   const actions = useResponseActions(formId)
   const s = detail.data?.submission
-  const columns = detail.data?.columns ?? []
+  const columns = columnsFor(detail.data?.columns ?? [], s?.answers ?? {})
 
   return (
     <Sheet open={submissionId !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-5 py-4">
           <SheetTitle className="flex items-center gap-2">
-            Response
+            Response{" "}
             {s?.status === "SPAM" && <Badge variant="destructive">Spam</Badge>}
             {s?.status === "PARTIAL" && <Badge variant="secondary">Unfinished</Badge>}
+            {s?.status === "TEST" && <Badge variant="outline">Test</Badge>}
           </SheetTitle>
           <SheetDescription>{s ? `${fullDate.format(new Date(s.createdAt))} · version ${s.version} · ${formatDuration(s.durationMs)} to complete` : "Loading…"}</SheetDescription>
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {s && <ReviewPanel key={s.id} formId={formId} submission={s} />}
-          {s && s.status !== "SPAM" && <ResponseContact submission={s} />}
+          {s && s.status !== "SPAM" && s.status !== "TEST" && <ResponseContact submission={s} />}
           <div className="px-5 py-4">
             {detail.isPending ? (
               <div className="space-y-5">
@@ -156,7 +157,7 @@ export function ResponseDrawer({ formId, submissionId, onClose }: { formId: stri
             <PdfMenu formId={formId} submissionId={s.id} />
             {can("EDITOR") && (
               <>
-                {s.status !== "PARTIAL" && (
+                {(s.status === "COMPLETE" || s.status === "SPAM") && (
                   <Button variant="outline" size="sm" onClick={() => (s.status === "SPAM" ? actions.restore([s]) : actions.markSpam([s]))}>
                     {s.status === "SPAM" ? <CheckIcon data-icon="inline-start" /> : <BanIcon data-icon="inline-start" />}
                     {s.status === "SPAM" ? "Not spam" : "Mark as spam"}

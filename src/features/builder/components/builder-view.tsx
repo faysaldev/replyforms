@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useForm } from "@/features/forms/api"
+import { FormAccessDialog } from "@/features/folders/components/form-access-dialog"
 import type { FieldType, Form } from "@/features/forms/types"
 import { useWorkspace } from "@/features/workspaces/context"
 import { useMediaQuery } from "@/hooks/use-media-query"
@@ -70,7 +71,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
   const flush = useAutosave(formId, user, !readOnly)
   useBuilderShortcuts({ onSave: () => void flush(), enabled: !readOnly })
 
-  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "languages" | "design" | "integrations" | null>(() =>
+  const [dialog, setDialog] = useState<"preview" | "versions" | "details" | "share" | "logic" | "languages" | "design" | "integrations" | "access" | null>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).has("integrations") ? "integrations" : null,
   )
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -216,6 +217,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
           right={wide ? { open: !folded.right, toggle: () => toggle("right") } : undefined}
           onPreview={() => setDialog("preview")}
           onVersions={() => setDialog("versions")}
+          onAccess={() => setDialog("access")}
           onDetails={() => setDialog("details")}
           onShare={openShare}
           onLogic={() => setDialog("logic")}
@@ -280,6 +282,7 @@ function BuilderWorkspace({ formId }: { formId: string }) {
         </Sheet>
       )}
 
+      <FormAccessDialog formId={formId} title={form.title} open={dialog === "access"} onOpenChange={(o) => setDialog(o ? "access" : null)} />
       <PreviewDialog open={dialog === "preview"} onOpenChange={(o) => setDialog(o ? "preview" : null)} />
       <VersionsDialog open={dialog === "versions"} onOpenChange={(o) => setDialog(o ? "versions" : null)} />
       <FormDetailsDialog open={dialog === "details"} onOpenChange={(o) => setDialog(o ? "details" : null)} />

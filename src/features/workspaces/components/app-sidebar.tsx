@@ -1,18 +1,6 @@
 "use client"
 
-import {
-  BellIcon,
-  BotIcon,
-  ContactIcon,
-  FileTextIcon,
-  HomeIcon,
-  LayoutTemplateIcon,
-  ListTodoIcon,
-  SettingsIcon,
-  StampIcon,
-  UsersIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { BellIcon, BotIcon, ContactIcon, FileTextIcon, HomeIcon, LayoutTemplateIcon, ListTodoIcon, SettingsIcon, StampIcon, UsersIcon, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import {
@@ -49,7 +37,7 @@ interface NavItem {
   unread?: boolean
 }
 
-const NAV: { label?: string; items: NavItem[] }[] = [
+const NAV: { label?: string; admin?: boolean; items: NavItem[] }[] = [
   {
     items: [
       { label: "Home", icon: HomeIcon, href: "" },
@@ -64,11 +52,12 @@ const NAV: { label?: string; items: NavItem[] }[] = [
       { label: "Forms", icon: FileTextIcon, href: "/forms", prefix: true },
       { label: "Templates", icon: LayoutTemplateIcon, href: "/templates" },
       { label: "Automations", icon: BotIcon, href: "/automations" },
+      { label: "Contacts", icon: ContactIcon, href: "/leads" },
     ],
   },
-  { label: "Contacts", items: [{ label: "Leads", icon: ContactIcon, href: "/leads" }] },
   {
     label: "Workspace",
+    admin: true,
     items: [
       { label: "Members", icon: UsersIcon, href: "/settings", tab: "members" },
       { label: "Settings", icon: SettingsIcon, href: "/settings", tab: "general" },
@@ -88,7 +77,7 @@ export function AppSidebar() {
 }
 
 function ReadySidebar() {
-  const { workspace } = useWorkspace()
+  const { workspace, can } = useWorkspace()
   const unread = useUnread().data ?? 0
   const pathname = usePathname()
   const tab = useSearchParams().get("tab") ?? "general"
@@ -105,7 +94,7 @@ function ReadySidebar() {
         <WorkspaceSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {NAV.map((group, i) => (
+        {NAV.filter((g) => !g.admin || can("ADMIN")).map((group, i) => (
           <SidebarGroup key={group.label ?? i}>
             {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarGroupContent>
@@ -113,12 +102,12 @@ function ReadySidebar() {
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.label}>
                     {item.unread && unread > 0 && <SidebarMenuBadge className="top-1/2! -translate-y-1/2">{unread > 99 ? "99+" : unread}</SidebarMenuBadge>}
-                                          <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
-                        <Link href={workspacePath(workspace.slug, item.href) + (item.tab ? `?tab=${item.tab}` : "")}>
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
+                    <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
+                      <Link href={workspacePath(workspace.slug, item.href) + (item.tab ? `?tab=${item.tab}` : "")}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

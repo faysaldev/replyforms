@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 import { ConfirmDialog } from "@/components/app/confirm-dialog"
 import { SubmitButton } from "@/components/app/submit-button"
+import { useReportUnsaved } from "@/components/app/unsaved-changes"
 import { TextField } from "@/components/app/text-field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,8 @@ function MailServerForm({ saved }: { saved: MailServer | null }) {
     },
   })
 
+  useReportUnsaved(form.formState.isDirty)
+
   return (
     <form
       noValidate
@@ -54,7 +57,10 @@ function MailServerForm({ saved }: { saved: MailServer | null }) {
         save.mutate(
           { host: v.host, port: Number(v.port), username: v.username || undefined, password: v.password || undefined, fromEmail: v.fromEmail, fromName: v.fromName || undefined },
           {
-            onSuccess: () => toast.success("Saved. Emails now go through your server."),
+            onSuccess: () => {
+              form.reset({ ...v, password: "" })
+              toast.success("Saved. Emails now go through your server.")
+            },
             onError: (e) => handleFormError(e, form.setError, ["host", "port", "username", "password", "fromEmail", "fromName"]),
           },
         ),

@@ -4,6 +4,7 @@ const en = {
   next: "Next",
   back: "Back",
   progress: "Progress",
+  pageOf: "Page {n} of {total}",
   restored: "We restored the answers you started earlier.",
   savedHere: "Saved on this device",
   exceptFiles: "(except files)",

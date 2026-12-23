@@ -500,9 +500,44 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace the theme: colours, font, corners, logo (EDITOR+) */
+        /** Replace the live theme: colours, font, corners, logo (EDITOR+) */
         put: operations["putFormsFormIdTheme"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formId}/theme/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save a design without making it live (EDITOR+) */
+        put: operations["putFormsFormIdThemeDraft"];
+        post?: never;
+        /** Drop the design that is not live yet (EDITOR+) */
+        delete: operations["deleteFormsFormIdThemeDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formId}/test-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link to the live form whose responses are marked as tests, for 24 hours (EDITOR+) */
+        post: operations["postFormsFormIdTestlink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2724,6 +2759,7 @@ export interface components {
             publishedAt: string | null;
             settings: components["schemas"]["FormSettings"];
             theme: components["schemas"]["FormTheme"];
+            draftTheme: components["schemas"]["FormTheme"] | null;
             hasPassword: boolean;
         };
         FormDefinition: {
@@ -3071,6 +3107,11 @@ export interface components {
             /** @default  */
             customCss: string;
         };
+        TestLink: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         DraftSaved: {
             revision: number;
             /** Format: date-time */
@@ -3247,7 +3288,7 @@ export interface components {
         Submission: {
             id: string;
             /** @enum {string} */
-            status: "COMPLETE" | "SPAM" | "PARTIAL";
+            status: "COMPLETE" | "SPAM" | "PARTIAL" | "TEST";
             /** Format: date-time */
             createdAt: string;
             durationMs: number | null;
@@ -3328,7 +3369,7 @@ export interface components {
              * @default complete
              * @enum {string}
              */
-            status: "complete" | "partial" | "spam" | "all";
+            status: "complete" | "partial" | "spam" | "test" | "all";
             from?: string;
             to?: string;
             q?: string;
@@ -3352,6 +3393,7 @@ export interface components {
                 id: string;
                 label: string;
                 value?: number;
+                template?: string;
             }[];
             sensitive: boolean;
             rows: {
@@ -3372,6 +3414,7 @@ export interface components {
             complete: number;
             partial: number;
             spam: number;
+            test: number;
         };
         ExportJob: {
             jobId: string;
@@ -6969,6 +7012,263 @@ export interface operations {
             };
         };
     };
+    putFormsFormIdThemeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormTheme"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            form: components["schemas"]["Form"];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteFormsFormIdThemeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            form: components["schemas"]["Form"];
+                        };
+                    };
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postFormsFormIdTestlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["TestLink"];
+                    };
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not signed in or session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     patchFormsFormIdDraft: {
         parameters: {
             query?: never;
@@ -8472,6 +8772,7 @@ export interface operations {
                         version: number;
                         filledAt: number;
                     };
+                    testToken?: string;
                     returnUrl?: string;
                 };
             };
@@ -10580,7 +10881,7 @@ export interface operations {
     getFormsFormIdSubmissions: {
         parameters: {
             query?: {
-                status?: "complete" | "partial" | "spam" | "all";
+                status?: "complete" | "partial" | "spam" | "test" | "all";
                 from?: string;
                 to?: string;
                 q?: string;
@@ -10760,7 +11061,7 @@ export interface operations {
     getFormsFormIdSubmissionsExportcsv: {
         parameters: {
             query?: {
-                status?: "complete" | "partial" | "spam" | "all";
+                status?: "complete" | "partial" | "spam" | "test" | "all";
                 from?: string;
                 to?: string;
                 q?: string;
@@ -10961,7 +11262,7 @@ export interface operations {
                      * @default complete
                      * @enum {string}
                      */
-                    status?: "complete" | "partial" | "spam" | "all";
+                    status?: "complete" | "partial" | "spam" | "test" | "all";
                     from?: string;
                     to?: string;
                     q?: string;

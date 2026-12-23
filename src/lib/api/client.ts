@@ -7,6 +7,9 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100
 /** Calls that must never trigger a refresh-and-retry. */
 const NO_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"]
 
+/** The server refused to renew the session: signed out in another tab, or it expired. */
+export const SESSION_OVER = "rf:session-over"
+
 let refreshInFlight: Promise<boolean> | null = null
 
 /**
@@ -16,7 +19,10 @@ let refreshInFlight: Promise<boolean> | null = null
  */
 function refreshSession(): Promise<boolean> {
   refreshInFlight ??= fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" })
-    .then((res) => res.ok)
+    .then((res) => {
+      if (res.status === 401) window.dispatchEvent(new Event(SESSION_OVER))
+      return res.ok
+    })
     .catch(() => false)
     .finally(() => {
       refreshInFlight = null

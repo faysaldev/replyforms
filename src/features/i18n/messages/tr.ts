@@ -5,6 +5,7 @@ const tr: Messages = {
   next: "İleri",
   back: "Geri",
   progress: "İlerleme",
+  pageOf: "Sayfa {n} / {total}",
   restored: "Daha önce başladığınız yanıtları geri yükledik.",
   savedHere: "Bu cihazda kaydedildi",
   exceptFiles: "(dosyalar hariç)",

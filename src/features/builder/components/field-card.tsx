@@ -11,7 +11,7 @@ import { plainLabel } from "@/features/logic/piping"
 import { cn } from "@/lib/utils"
 import { useBuilderContext } from "../context"
 import { FieldControl } from "../fields/field-control"
-import { FIELD_REGISTRY } from "../fields/registry"
+import { FIELD_REGISTRY, fieldTitle } from "../fields/registry"
 import { duplicateField, nudgeField, removeField } from "../lib/definition"
 import type { DragData } from "../lib/dnd"
 import { useBuilder, useBuilderStoreApi } from "../store"
@@ -120,7 +120,7 @@ export function FieldCard({ field, pageId, index, count }: { field: FormField; p
           <div className="min-w-0 flex-1">
             {!isLayout && field.type !== "consent" && (
               <p id={labelId} className={cn("font-medium", !field.label.trim() && "text-muted-foreground italic")}>
-                {label.trim() || (field.type === "hidden" ? "Parameter name" : "Untitled question")}
+                {label.trim() || (field.type === "hidden" ? "Parameter name" : fieldTitle(field))}
                 {field.required && <span className="ml-0.5 text-destructive" aria-label="required">*</span>}
               </p>
             )}
